@@ -124,7 +124,7 @@ function CheckOutContent() {
           key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
           amount: data.amount,
           currency: "INR",
-          name: "RYDEX",
+          name: "RideX",
           description: "Ride Payment",
           order_id: data.orderId,
           handler: async function (response: any) {
