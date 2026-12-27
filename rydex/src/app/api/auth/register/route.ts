@@ -45,15 +45,8 @@ export async function POST(req: NextRequest) {
                 { status: 400 }
             )
         }
-        // registered but not verified, and otp still valid
-        // do not re-register, ask him to verify that otp
-        // this stops anyone overwriting his password
-        if (user && user.otpExpiresAt && user.otpExpiresAt > new Date()) {
-            return NextResponse.json(
-                { message: "already registered, please verify the otp sent to your email" },
-                { status: 400 }
-            )
-        }
+        // unverified user asking again = resend a fresh otp below
+        // name and password are never overwritten, so this is safe
         // 6 digit otp, valid for 10 minutes
         // crypto random, Math.random is guessable
         const otp=crypto.randomInt(100000,1000000).toString()
