@@ -9,6 +9,9 @@ import PublicHome from "@/components/PublicHome";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 
+// home depends on login, never cache it
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
 // get session and user on the server itself
 const session=await auth()
@@ -22,7 +25,7 @@ const session=await auth()
     {/* keeps partner location updated */}
     <GeoUpdater userId={plainUser?._id}/>
     {/* partner, admin, or public home by role */}
-    {plainUser?.role=="partner"
+    {(plainUser?.role ?? session?.user?.role)=="partner"
     ?
     <>
     <Nav/>
@@ -31,7 +34,7 @@ const session=await auth()
 
     :
     (
-      plainUser?.role=="admin"
+      (plainUser?.role ?? session?.user?.role)=="admin"
       ?
       <AdminDashboard/>
       :

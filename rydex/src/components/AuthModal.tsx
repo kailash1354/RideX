@@ -84,9 +84,9 @@ function AuthModal({ open, onClose }: propType) {
       setErr("invalid email or password");
       return;
     }
-    // close popup, reload home so role page shows
+    // full reload home, role page (admin/partner) opens
     onClose();
-    router.refresh();
+    window.location.href = "/";
   };
 
   // google button, back to home after login
