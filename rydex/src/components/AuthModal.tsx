@@ -7,6 +7,7 @@ import Image from "next/image";
 import axios from "axios";
 
 import { signIn, useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 type propType = {
   open: boolean;
   onClose: () => void;
@@ -27,7 +28,7 @@ function AuthModal({ open, onClose }: propType) {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
 
   const session = useSession();
-  console.log(session);
+  const router = useRouter();
   // signup first, then go to otp step
   const handleSignUp = async () => {
     setLoading(true);
@@ -79,7 +80,14 @@ function AuthModal({ open, onClose }: propType) {
       redirect: false,
     });
     setLoading(false);
-    console.log(res);
+    // wrong password, show error
+    if (res?.error) {
+      setErr("invalid email or password");
+      return;
+    }
+    // close popup, reload home so role page shows
+    onClose();
+    router.refresh();
   };
 
   // google button, back to home after login
