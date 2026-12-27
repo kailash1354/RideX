@@ -195,7 +195,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
 
             {/* AI suggestions box */}
             <AnimatePresence>
-                {showAI && messages.length>0 && (
+                {showAI && (
                     <motion.div
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
@@ -258,8 +258,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
             {/* type and send row */}
             <div className='flex-shrink-0 px-4 pb-4 pt-2 bg-white'>
                 <div className='flex items-center gap-2 bg-zinc-100 rounded-2xl pl-3 pr-1.5 py-1.5'>
-                   {/* AI button, only after first message */}
-                   {messages.length>0 && (
+                   {/* AI button, always visible, even before first message */}
                     <motion.button
                      whileTap={{ scale: 0.9 }}
             onClick={()=>getAISuggestions()}
@@ -272,7 +271,6 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                         <Sparkles size={14}/>
 
                     </motion.button>
-                   )}
 
                    <input 
                    type="text" 
