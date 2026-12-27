@@ -54,6 +54,13 @@ export async function POST(req: NextRequest) {
                 { status: 400 }
             )
         }
+        // reuse the same unpaid order, a second order orphans the first payment
+        if (booking.razorpayOrderId) {
+            return NextResponse.json(
+                { orderId: booking.razorpayOrderId, amount: Math.round(booking.fare * 100) },
+                { status: 200 }
+            )
+        }
         // Razorpay wants small units, fare x 100, rounded
         const order = await razorpay.orders.create({
             amount: Math.round(booking.fare * 100),

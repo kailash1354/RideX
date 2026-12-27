@@ -7,6 +7,7 @@ import { BookingStatus,  PaymentStatus } from '@/models/booking.model'
 import { Clock, IndianRupee, Loader2, MapPin, Navigation } from 'lucide-react'
 import { div } from 'motion/react-client'
 import { useRouter } from 'next/navigation'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import { getSocket } from '@/lib/socket'
 
 // one pending request, with fare and otp fields
@@ -51,11 +52,13 @@ function page() {
     // requests waiting for accept / reject
     const [bookings, setBookings] = useState<IBooking[]>([])
     const [loading, setLoading] = useState(false)
+    const [actingId, setActingId] = useState<string|null>(null)
+    const [error, setError] = useState("")
     const router=useRouter()
     // load already pending requests on page open
-    const fetchPendingRequests = async () => {
+    const fetchPendingRequests = async (silent=false) => {
         try {
-            setLoading(true)
+            if(!silent) setLoading(true)
             const { data } = await axios.get("/api/partner/bookings/pending")
             setBookings(Array.isArray(data) ? data : [])
             setLoading(false)
@@ -66,29 +69,39 @@ function page() {
 
     // accept makes it his ride, go to bookings
     const handleAccept=async (id:string)=>{
+        if(actingId) return
+        setActingId(id); setError("")
         try {
-           const {data}=await axios.post(`/api/partner/bookings/${id}/accept`) 
+           await axios.post(`/api/partner/bookings/${id}/accept`)
+           setBookings(prev=>prev.filter(b=>b._id!==id))
            router.push("/partner/bookings")
-
-        } catch (error) {
-        }
+        } catch (error:any) {
+           setError(error?.response?.data?.message || "Could not accept, try again")
+           fetchPendingRequests(true)
+        } finally { setActingId(null) }
     }
 
 
 
-    // reject just reloads so it leaves the list
+    // reject removes the card in place, no full page reload
     const handleReject=async (id:string)=>{
+        if(actingId) return
+        setActingId(id); setError("")
         try {
-           const {data}=await axios.post(`/api/partner/bookings/${id}/reject`) 
-           window.location.reload()
-        } catch (error) {
-        }
+           await axios.post(`/api/partner/bookings/${id}/reject`)
+           setBookings(prev=>prev.filter(b=>b._id!==id))
+        } catch (error:any) {
+           setError(error?.response?.data?.message || "Could not reject, try again")
+           fetchPendingRequests(true)
+        } finally { setActingId(null) }
     }
 
     // run once when page opens
     useEffect(() => {
         fetchPendingRequests()
     }, [])
+    // cancelled/expired requests leave on their own
+    useAutoRefresh(()=>fetchPendingRequests(true),10000)
 
     // new bookings come live on socket, no refresh needed
     // remove listener on exit, else duplicates pile up
@@ -100,9 +113,14 @@ function page() {
        // skip duplicates, same request can arrive twice
        setBookings((prev)=>prev.some((b)=>b._id===data._id) ? prev : [...prev,data])
      }
+     const onCancel=(data:any)=>{
+       if(data?.bookingId) setBookings(prev=>prev.filter(b=>b._id!==data.bookingId))
+     }
      socket.on("new-booking",onNewBooking)
+     socket.on("cancel-booking",onCancel)
      return ()=>{
         socket.off("new-booking",onNewBooking)
+        socket.off("cancel-booking",onCancel)
      }
     },[])
     return (
@@ -116,6 +134,7 @@ function page() {
             </div>
 
             <div className='max-w-6xl mx-auto px-6 py-12'>
+                {error && <p className='mb-4 text-sm font-medium text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3'>{error}</p>}
                 {/* loading, empty, or list - only one shows */}
                 {loading ? (
                     <div className='flex justify-center py-20'>
@@ -124,6 +143,7 @@ function page() {
                 ) : bookings.length == 0 ? (
                     <div className='bg-white rounded-2xl border border-gray-200 p-16 text-center shadow-sm'>
                         <p className='text-gray-500 text-lg'>No pending ride requests.</p>
+                        <p className='text-gray-400 text-sm mt-2'>New requests will appear here automatically.</p>
                     </div>
                 ) : (
                     <div className='space-y-6'>
@@ -192,6 +212,7 @@ function page() {
                                         {/* reject / accept buttons */}
                                         <div className='flex gap-4 w-full lg:w-auto'>
                                             <button
+                                            disabled={actingId===b._id}
                                             onClick={()=>handleReject(b._id)}
                                              className='flex-1 lg:flex-none
         px-6 py-3
@@ -204,9 +225,10 @@ function page() {
         transition-all duration-200
         active:scale-[0.98]
         disabled:opacity-50'>
-                                                Reject
+                                                {actingId===b._id ? 'Wait...' : 'Reject'}
                                             </button>
                                             <button 
+                                            disabled={actingId===b._id}
                                             onClick={()=>handleAccept(b._id)}
                                             className=' flex-1 lg:flex-none
         px-8 py-3
@@ -221,7 +243,7 @@ function page() {
         active:scale-[0.98]
         disabled:opacity-50
         flex items-center justify-center'>
-                                                Accept Ride
+                                                {actingId===b._id ? 'Wait...' : 'Accept Ride'}
                                                 </button>
                                         </div>
 

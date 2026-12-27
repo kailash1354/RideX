@@ -4,6 +4,7 @@ import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 
 export async function POST(req: NextRequest) {
     try {
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
         }
         // otp user gave at drop point
         const { bookingId, otp } = await req.json()
+        if (!mongoose.isValidObjectId(bookingId)) return NextResponse.json({message:"invalid booking id"},{status:400})
         const booking = await Booking.findById(bookingId)
         if (!booking) {
             return NextResponse.json({ message: "booking not found" }, { status: 400 })
@@ -38,9 +40,12 @@ export async function POST(req: NextRequest) {
         if (!booking.dropOtpExpires || booking.dropOtpExpires < new Date()) {
             return NextResponse.json({ message: "otp expired" }, { status: 400 })
         }
-        // wrong otp, ride stays open
         if (booking.dropOtp !== String(otp)) {
-            return NextResponse.json({ message: "incorrect drop otp" }, { status: 400 })
+            booking.otpAttempts = (booking.otpAttempts || 0) + 1
+            // 5 wrong tries: otp dies, driver must send a fresh one
+            if (booking.otpAttempts >= 5) { booking.dropOtp = ""; booking.dropOtpExpires = undefined }
+            await booking.save()
+            return NextResponse.json({ message: "incorrect otp" }, { status: 400 })
         }
         // cash ride, split money here - 10% admin, rest partner
         // payment status stays cash, do not mark paid
@@ -53,6 +58,7 @@ export async function POST(req: NextRequest) {
         // any other status stays as it is, not forced to paid
         // otp ok, ride done
         booking.bookingStatus = "completed"
+        booking.completedAt = new Date()
         booking.dropOtp = ""
         booking.dropOtpExpires = undefined
         await booking.save()

@@ -39,6 +39,8 @@ const partnerDocsSchema=new mongoose.Schema<IPartnerDocs>({
 
 },{timestamps:true})
 
+partnerDocsSchema.index({owner:1})
+
 const PartnerDocs=mongoose.models.PartnerDocs || mongoose.model("PartnerDocs",partnerDocsSchema)
 export default PartnerDocs
 

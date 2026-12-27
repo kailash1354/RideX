@@ -59,6 +59,14 @@ export async function POST(
             )
         }
 
+        // partner and video KYC must be approved first, else vehicle
+        // shows in search but booking create rejects the driver
+        if(partner.partnerStatus!=="approved" || partner.videoKycStatus!=="approved"){
+             return Response.json(
+                {message:"partner or video KYC is not approved yet"},
+                {status:400}
+            )
+        }
         // admin said yes, vehicle can take rides
         vehicle.status="approved"
         vehicle.rejectionReason=undefined

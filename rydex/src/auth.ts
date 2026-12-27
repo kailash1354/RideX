@@ -68,11 +68,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!email) {
           return false;
         }
-        let dbUser = await User.findOne({ email });
+        let dbUser = await User.findOne({ email }).select("+otp");
+        if (dbUser && !dbUser.isEmailVerified) {
+          // Google proved this email, password login should work too now
+          dbUser.isEmailVerified = true
+          dbUser.otp = undefined
+          await dbUser.save()
+        }
         if (!dbUser) {
           // Google already checked this email
           dbUser = await User.create({
-            name: user.name,
+            name: user.name || email.split("@")[0],
             email,
             isEmailVerified: true,
           });
@@ -100,6 +106,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           const dbUser = await User.findOne({ email: token.email }).select("role");
           if (dbUser?.role) {
             token.role = dbUser.role;
+          } else if (!dbUser) {
+            // account deleted, old token must lose its role
+            token.role = undefined;
           }
         } catch (e) {
           // db failed, keep old token, do not break login

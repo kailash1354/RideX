@@ -10,6 +10,7 @@ const SearchMap=dynamic(() => import("@/components/SearchMap"), { ssr: false })
 import axios from 'axios'
 import Vehicle, {  vehicleType } from '@/models/vehicle.model'
 import VehicleCard from '@/components/VehicleCard'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 
 
 // label and icon for chosen vehicle type
@@ -56,16 +57,17 @@ function SearchPage() {
     // nearby vehicles returned by backend
     const [vehicles, setVehicles] = useState<IVehicle[]>([])
     const [loading, setLoading] = useState(false)
+    const [searchError, setSearchError] = useState(false)
     const meta = VEHICLE_META[vehicle]
     // ask backend for vehicles near pickup
-    const getNearByVehicles = async (latitude: number, longitude: number, vehicleType: string | null) => {
+    const getNearByVehicles = async (latitude: number, longitude: number, vehicleType: string | null, silent=false) => {
         // no real pickup point, do not search around 0,0
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || (latitude === 0 && longitude === 0)) {
             setVehicles([])
             return
         }
-        // show searching state while api runs
-        setLoading(true)
+        // show searching state while api runs, not on silent poll
+        if(!silent) setLoading(true)
         try {
             const { data } = await axios.post("/api/vehicles/near-by", {
                 latitude, longitude, vehicleType
@@ -79,9 +81,10 @@ function SearchPage() {
                 list = Array.isArray(all.data) ? all.data : []
             }
             setVehicles(list)
+            setSearchError(false)
             setLoading(false)
         } catch (error) {
-            setVehicles([])
+            if(!silent){ setVehicles([]); setSearchError(true) }
             setLoading(false)
         }
     }
@@ -90,6 +93,8 @@ function SearchPage() {
     useEffect(() => {
         getNearByVehicles(pickUpLat, pickUpLon, vehicle)
     }, [pickUpLat, pickUpLon, vehicle])
+    // drivers coming online appear on their own
+    useAutoRefresh(()=>getNearByVehicles(pickUpLat,pickUpLon,vehicle,true),20000)
 
     return (
         <div className='min-h-screen bg-zinc-100 text-zinc-900 overflow-x-hidden'>

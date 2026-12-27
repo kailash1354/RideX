@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
         }
         if (vehicle.baseFare && vehicle.pricePerKM) {
             const km = straightKm(pickUpLocation.coordinates, dropLocation.coordinates)
-            const minFare = vehicle.baseFare
+            const minFare = Math.round(vehicle.baseFare + vehicle.pricePerKM * km * 0.9)
             const maxFare = Math.round(vehicle.baseFare + vehicle.pricePerKM * km * 2.5) + 50
             if (fareNum < minFare || fareNum > maxFare) {
                 return NextResponse.json(
@@ -151,8 +151,11 @@ export async function POST(req: NextRequest) {
         })
         // payment time over, old booking is dead
         // mark expired, then allow a fresh booking below
-        if (existing && existing.bookingStatus === "awaiting_payment" &&
-            existing.paymentDeadline && existing.paymentDeadline < new Date()) {
+        // driver ignored request for 3 minutes: expire, allow fresh booking
+        const requestedTooOld = existing && existing.bookingStatus === "requested" &&
+            Date.now() - new Date(existing.createdAt).getTime() > 3 * 60 * 1000
+        if (existing && ((existing.bookingStatus === "awaiting_payment" &&
+            existing.paymentDeadline && existing.paymentDeadline < new Date()) || requestedTooOld)) {
             existing.bookingStatus = "expired"
             await existing.save()
         } else if (existing) {
@@ -171,7 +174,7 @@ export async function POST(req: NextRequest) {
             dropLocation,
             fare: Math.round(fareNum),
             // both numbers saved, they can call each other
-            userMobileNumber: mobileNumber || user.mobileNumber,
+            userMobileNumber: mobileNumber || user.mobileNumber || "",
             driverMobileNumber: driver.mobileNumber,
             bookingStatus: "requested"
         })

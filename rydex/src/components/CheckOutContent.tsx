@@ -8,6 +8,7 @@ import { div } from 'motion/react-client';
 import axios from 'axios';
 import Razorpay from 'razorpay';
 import { getSocket } from '@/lib/socket';
+import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 // icon and name for each vehicle type
 const VEHICLE_META: any = {
   bike: { label: "Bike", Icon: Bike },
@@ -82,10 +83,14 @@ function CheckOutContent() {
         fare,
         mobileNumber: mobile,
       })
-      // booking saved, now waiting for driver
+      // booking saved, show its real status, not always requested
       setBooking(data)
       setLoading(false)
-      setStatus("requested")
+      if (data.bookingStatus === "confirmed" || data.bookingStatus === "started") {
+        window.location.href = `/user/ride/${data._id}`
+        return
+      }
+      setStatus(data.bookingStatus || "requested")
       // request failed, stop the spinner and say why
     } catch (error: any) {
       setLoading(false)
@@ -100,10 +105,13 @@ function CheckOutContent() {
        // driver said yes, move towards payment
        // named handlers, cleanup removes only these listeners
        const onAccept = (data:any)=>{
-        if (data === "awaiting_payment") setStatus(data)
+        // payload is {bookingId,status} now, plain string is old shape
+        const st = typeof data === "string" ? data : data?.status
+        if (st === "awaiting_payment") setStatus(st)
        }
        const onReject = (data:any)=>{
-        if (data === "rejected") setStatus(data)
+        const st = typeof data === "string" ? data : data?.status
+        if (st === "rejected") setStatus(st)
        }
        socket.on("accept-booking",onAccept)
        // driver said no, back to start
@@ -151,7 +159,7 @@ function CheckOutContent() {
       if (paymentMethod == "online") {
         const razorpayLoaded = await loadRazorpayScript()
         if (!razorpayLoaded) {
-          alert("razorpay script failed to load")
+          setError("Payment page could not load. Check internet and try again.")
           setLoading(false)
           return
         }
@@ -185,10 +193,13 @@ function CheckOutContent() {
               if (data.success) {
                 setStatus("confirmed")
                 window.location.href = `/user/ride/${booking._id}`
+              } else {
+                setError("Payment could not be verified. If money was deducted, do not pay again - contact support.")
               }
-            } catch (error) {
-              // verify failed, unlock the pay button
+            } catch (error:any) {
+              // verify failed, unlock the pay button and say why
               setLoading(false)
+              setError(error?.response?.data?.message || "Payment could not be verified. If money was deducted, do not pay again.")
             }
           },
           modal: {
@@ -211,11 +222,16 @@ function CheckOutContent() {
         if (data.success) {
           setStatus("confirmed")
           window.location.href = `/user/ride/${booking._id}`
+        } else {
+          setError("Could not confirm. Please try again.")
         }
       }
-      // something failed, unlock the button
-    } catch (error) {
+      // something failed, unlock the button and show the reason
+    } catch (error:any) {
       setLoading(false)
+      const msg = error?.response?.data?.message || "Payment failed. Please try again."
+      setError(msg)
+      if (/expired/i.test(msg)) setStatus("expired")
     }
 
   }
@@ -257,6 +273,11 @@ function CheckOutContent() {
   useEffect(() => {
     fetchActiveBooking()
   }, [])
+  // waiting for driver / payment: poll too, socket event can be missed
+  // this is what removes the manual-refresh problem on checkout
+  useAutoRefresh(()=>{
+    if (status==="requested" || status==="awaiting_payment") fetchActiveBooking()
+  },5000)
 
   // show payment options 2 seconds after accept
   useEffect(() => {
@@ -456,17 +477,17 @@ function CheckOutContent() {
                     <div>
                       <h3 className='text-xl font-black text-zinc-900 mb-1'>Finding Your Driver</h3>
                       <p className='text-zinc-400 text-sm font-medium'>Waiting for driver to accept…</p>
+                      {error && <p className='text-red-500 text-sm font-medium mt-3'>{error}</p>}
                     </div>
 
                     {/* cancel while waiting */}
-                    <motion.div
+                    <motion.button
                       whileTap={{ scale: 0.95 }}
                       onClick={handleCancel}
                       className="flex items-center gap-2 text-xs font-bold text-zinc-400 hover:text-zinc-900 transition-colors border border-zinc-200 hover:border-zinc-400 px-4 py-2.5 rounded-xl"
                     >
                       <XCircle size={13} /> Cancel Request
-
-                    </motion.div>
+                    </motion.button>
 
                   </motion.div>
                 )}
@@ -521,6 +542,7 @@ function CheckOutContent() {
                     <div>
                       <p className='text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400 mb-1'>Almost There</p>
                       <h3 className='text-2xl font-black text-zinc-900'>Select Payment Method</h3>
+                      {error && <p className='text-red-500 text-sm font-medium mt-3'>{error}</p>}
                     </div>
 
                     {/* two payment options */}

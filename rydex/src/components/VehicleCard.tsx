@@ -31,7 +31,7 @@ const TYPE_CONFIG = {
 }
 function VehicleCard({ vehicle, distance,onBook }: { vehicle: IVehicle, distance: number | undefined,onBook:()=>void }) {
     // pick icon/label from vehicle type
-    const { Icon, label } = TYPE_CONFIG[vehicle.type]
+    const { Icon, label } = TYPE_CONFIG[vehicle.type] || TYPE_CONFIG.car
     // estimated fare = base fare + per km rate x distance
     let estimated:number=0
     // no distance yet, fare stays zero
@@ -58,21 +58,18 @@ estimated=Math.round(vehicle.baseFare +vehicle.pricePerKM*distance)
                     }}
                 />
 
-                <motion.img
+                {vehicle.imageUrl ? <motion.img
                     src={vehicle.imageUrl}
+                    onError={(e:any)=>{e.currentTarget.style.display='none'}}
                     alt={vehicle.vehicleModel}
                     className="relative z-10 h-32 w-full object-contain"
                     style={{ filter: "drop-shadow(0 8px 24px rgba(0,0,0,0.14))" }}
                     whileHover={{ scale: 1.06, filter: "drop-shadow(0 12px 32px rgba(0,0,0,0.22))" }}
                     transition={{ duration: 0.35 }}
-                />
+                /> : <Icon size={64} className="relative z-10 text-zinc-300" />}
                 <div className='absolute bottom-3 right-3 z-20 flex items-center gap-1.5 bg-zinc-900 text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-full'>
                     <Icon size={10} />
                     {label}
-                </div>
-                <div className='absolute bottom-3 left-3 z-20 flex items-center gap-1 bg-white border border-zinc-200 text-zinc-700 text-[10px] font-bold px-2.5 py-1.5 rounded-full shadow-sm"'>
-                    <Star size={9} className="fill-zinc-900 text-zinc-900" />
-                    4.8
                 </div>
             </div>
 
@@ -130,15 +127,16 @@ estimated=Math.round(vehicle.baseFare +vehicle.pricePerKM*distance)
               className="flex items-baseline gap-0.5"
                 >
                     <IndianRupee size={16} className="text-zinc-900 mb-0.5" strokeWidth={2.5}/>
-                    <span className='text-zinc-900 text-3xl font-black tracking-tight leading-none'>{estimated}</span>
+                    <span className='text-zinc-900 text-3xl font-black tracking-tight leading-none tabular-nums'>{estimated || "…"}</span>
 
                 </motion.div>
                </div>
                   <motion.button
                whileTap={{ scale: 0.92 }}
             whileHover={{ scale: 1.04 }}
+            disabled={!estimated}
             onClick={onBook}
-            className=" flex items-center gap-2 bg-zinc-900 hover:bg-black text-white text-sm font-black px-6 py-3.5 rounded-2xl transition-colors shadow-md"
+            className="flex items-center gap-2 bg-zinc-900 hover:bg-black disabled:opacity-40 disabled:pointer-events-none text-white text-sm font-black px-6 py-3.5 rounded-2xl transition-colors shadow-md"
               >
                 Book
                 <motion.div

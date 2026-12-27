@@ -20,8 +20,15 @@ export async function POST(req: NextRequest) {
                 { status: 400 }
             )
         }
-        // one email, one way to write it
+        // name must be sane text, email must look like an email
+        if (typeof name !== "string" || !name.trim() || name.trim().length > 80) {
+            return NextResponse.json({ message: "please enter your name" }, { status: 400 })
+        }
+        name = name.trim()
         email = email.trim().toLowerCase()
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return NextResponse.json({ message: "please enter a valid email" }, { status: 400 })
+        }
         // one otp per email per minute
         const lastSent = otpSentAt.get(email)
         if (lastSent && Date.now() - lastSent < 60 * 1000) {
@@ -30,7 +37,7 @@ export async function POST(req: NextRequest) {
                 { status: 429 }
             )
         }
-        if (password.length < 6) {
+        if (password.length < 6 || password.length > 72) {
             return NextResponse.json(
                 { message: "password must be at least 6 characters" },
                 { status: 400 }

@@ -37,7 +37,8 @@ function page() {
     const [rejectionReason, setRejectionReason] = useState("")
     const [approveLoading, setApproveLoading] = useState(false)
     const [rejectLoading, setRejectLoading] = useState(false)
-    const [loading,setLoading]=useState()
+    const [loading,setLoading]=useState(true)
+    const [loadError,setLoadError]=useState("")
     // load vehicle by id from URL
     useEffect(() => {
         const load = async () => {
@@ -45,7 +46,8 @@ function page() {
                 const result = await axios.get(`/api/admin/reviews/vehicle/${id}`)
                 setData(result.data)
             } catch (error: any) {
-            }
+                setLoadError(error?.response?.data?.message || "Could not load")
+            } finally { setLoading(false) }
         }
         load()
     }, [id])
@@ -60,6 +62,9 @@ function page() {
         )
     }
 
+    if (!loading && loadError) {
+        return (<div className="min-h-screen grid place-items-center px-4"><div className="bg-white rounded-3xl border p-8 text-center max-w-md"><h1 className="text-xl font-black mb-2">Could not load</h1><p className="text-sm text-gray-500 mb-6">{loadError}</p><button onClick={()=>router.push("/")} className="bg-black text-white font-bold text-sm px-6 py-3 rounded-2xl">Back to Dashboard</button></div></div>)
+    }
     // approved vehicle is ready for rides
     const handleApprove=async ()=>{
         setApproveLoading(true)

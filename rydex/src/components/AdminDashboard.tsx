@@ -12,6 +12,9 @@ import { motion } from "motion/react"
 import ContentList from './ContentList'
 import AdminEarning from './AdminEarning'
 import { disconnectSocket } from '@/lib/socket'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
+import { useDispatch } from 'react-redux'
+import { setUserData } from '@/redux/userSlice'
 // counts shown in top cards
 type Stats = {
   totalApprovedPartners: number
@@ -29,6 +32,8 @@ function AdminDashboard() {
   const [partnerReviews, setPartnerReviews] = useState<any>()
   const [pendingkyc, setPendingkyc] = useState<any>()
   const [vehicleReviews, setVehicleReviews] = useState<any>()
+  const [loadError, setLoadError] = useState(false)
+  const dispatch = useDispatch()
   // stats and pending lists come in one call
   const handleGetData = async () => {
     try {
@@ -37,7 +42,9 @@ function AdminDashboard() {
       setStats(data.stats)
       setPartnerReviews(data.pendingPartnersReviews)
       setVehicleReviews(data.pendingVehicles)
+      setLoadError(false)
     } catch (error) {
+      setLoadError(true)
     }
   }
   // video KYC list comes from its own API
@@ -55,10 +62,13 @@ function AdminDashboard() {
     handleGetPendingKYC()
     handleGetData()
   }, [])
+  // new partners/KYC appear on their own, no manual refresh
+  useAutoRefresh(()=>{ handleGetData(); handleGetPendingKYC() },20000)
   // logout, back to public home
   const handleLogOut = async () => {
     // cut socket first, old user must not get live events
     disconnectSocket()
+    dispatch(setUserData(null))
     await signOut({ callbackUrl: "/" })
   }
   return (

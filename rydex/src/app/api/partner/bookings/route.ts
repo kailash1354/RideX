@@ -23,9 +23,9 @@ export async function GET(req: NextRequest) {
         // otp fields never go out in json
         const bookings = await Booking.find({ driver: driver._id })
             .select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires")
-            .populate({ path: "user", select: "-password -otp -otpExpiresAt" })
-            .populate({ path: "driver", select: "-password -otp -otpExpiresAt" })
-            .populate("vehicle")
+            .populate({ path: "user", select: "name mobileNumber" })
+            .populate({ path: "driver", select: "name mobileNumber" })
+            .populate("vehicle").sort({createdAt:-1}).limit(100)
             // newest booking on top
             .sort({ createdAt: -1 })
         // user or vehicle may be deleted, page needs a name

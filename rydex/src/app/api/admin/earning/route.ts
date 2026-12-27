@@ -1,10 +1,10 @@
-// admin commission of last 7 days, date wise
+// admin earning of last 7 days, date wise for chart
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextResponse } from "next/server";
+
 // date key in India time, like 2026-12-27
-// server time zone should not change the day
 function indiaDateKey(d: Date) {
     const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Kolkata",
@@ -14,10 +14,8 @@ function indiaDateKey(d: Date) {
     return `${get("year")}-${get("month")}-${get("day")}`
 }
 
-
 export async function GET() {
     try {
-        // only admin can see admin earning
         const session = await auth()
         if (!session?.user?.email) {
             return NextResponse.json({ message: "unauthorized" }, { status: 401 })
@@ -26,48 +24,33 @@ export async function GET() {
             return NextResponse.json({ message: "forbidden" }, { status: 403 })
         }
         await connectDb()
-         
-        const sevenDaysAgo=new Date()
-        sevenDaysAgo.setDate(sevenDaysAgo.getDate()-7)
+        const sevenDaysAgo = new Date()
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
 
-        // only paid rides give commission
-        const bookings=await Booking.find({
-          paymentStatus:"paid",
-          createdAt:{$gte:sevenDaysAgo}
-        }).select("adminCommission createdAt")
+        // completed rides only, cash counts too, not just online paid
+        const bookings = await Booking.find({
+            bookingStatus: "completed",
+            paymentStatus: { $in: ["paid", "cash"] },
+            createdAt: { $gte: sevenDaysAgo }
+        }).select("adminCommission createdAt completedAt")
 
-       // add commission date wise in one map
-       let earningMap:Record<string,number>={}
+        const earningMap: Record<string, number> = {}
+        bookings.forEach(b => {
+            const date = indiaDateKey(new Date((b as any).completedAt || b.createdAt))
+            const amount = Number(b.adminCommission)
+            if (!isFinite(amount)) return
+            earningMap[date] = (earningMap[date] || 0) + amount
+        })
 
-       bookings.forEach(b => {
-        const date=indiaDateKey(new Date(b.createdAt))
-        // bad amount should not wipe the whole day
-        const amount=Number(b.adminCommission)
-        if(!isFinite(amount)){
-            return
+        // exactly 7 days, empty days show 0, today is last
+        const earnings = []
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(); d.setDate(d.getDate() - i)
+            const key = indiaDateKey(d)
+            earnings.push({ date: key, earnings: earningMap[key] || 0 })
         }
-        earningMap[date]=(earningMap[date]||0)+amount
-       });
-
-
-       // map to array for chart, oldest day first
-       const earnings=Object.entries(earningMap)
-       .sort(([a],[b])=>a.localeCompare(b))
-       .map(([date,earnings])=>(
-        {
-            date,earnings
-        }
-       ))
-
-       return NextResponse.json(
-       earnings,
-       {status:200}
-       )
-
+        return NextResponse.json(earnings, { status: 200 })
     } catch (error) {
-          return NextResponse.json(
-       {message:"admin earning error"},
-       {status:500}
-       )
+        return NextResponse.json({ message: "admin earning error" }, { status: 500 })
     }
 }

@@ -1,6 +1,6 @@
 'use client'
 // admin list of pending reviews
-import React from 'react'
+import React, { useState } from 'react'
 import { motion } from "motion/react"
 import { ArrowRight, CheckCircle2, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -9,17 +9,28 @@ function ContentList({ data, type }: any) {
     // type decides partner, vehicle or kyc queue
     const router = useRouter()
 // start video kyc, then reload list
+const [startingId,setStartingId]=useState<any>(null)
+const [startError,setStartError]=useState("")
 const handleStartVideoKyc=async (id:any)=>{
+    if(startingId) return
+    setStartingId(id); setStartError("")
     try {
-        // ask server to create kyc room for this partner
-        const result=await axios.post(`/api/admin/video-kyc/start/${id}`)
-        window.location.reload()
-    } catch (error) {
-    }
+        // ask server to create kyc room, then join it directly
+        const {data}=await axios.post(`/api/admin/video-kyc/start/${id}`)
+        const roomId = data?.roomId || data?.videoKycRoomId
+        if (roomId) router.push(`/video-kyc/${roomId}`)
+        else window.location.reload()
+    } catch (error:any) {
+        setStartError(error?.response?.data?.message || "Could not start video KYC")
+    } finally { setStartingId(null) }
 }
 
 
 
+    // still loading: skeleton rows, not "all caught up"
+    if (!data) {
+        return (<div className='space-y-3'>{[1,2,3].map(i=>(<div key={i} className='h-20 bg-white rounded-2xl border border-gray-100 animate-pulse'/>))}</div>)
+    }
     // nothing pending, show this message
     if (data?.length === 0) {
         return (
@@ -52,8 +63,8 @@ const handleStartVideoKyc=async (id:any)=>{
             {/* one row per pending item */}
             {data.map((item: any, index: number) => {
                 // vehicle items carry owner details inside
-                const name = item.name || item.owner.name
-                const email = item.email || item.owner.email
+                const name = item.name || item.owner?.name || "Unknown"
+                const email = item.email || item.owner?.email || ""
 
                 return (
                     <motion.div
@@ -64,7 +75,7 @@ const handleStartVideoKyc=async (id:any)=>{
                         className="bg-white border border-gray-100 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 shadow-sm transition-shadow"
                     >
                         <div className='flex items-center gap-3 min-w-0'>
-                            <div className='w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 bg-purple-100 text-purple-800'>{name.charAt(0).toUpperCase()  ?? <User size={14} />}</div>
+                            <div className='w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 bg-purple-100 text-purple-800'>{(name || "?").charAt(0).toUpperCase()}</div>
 
                             <div className='min-w-0'>
                                 <p className='font-bold text-sm text-gray-900 truncate'>{name}</p>

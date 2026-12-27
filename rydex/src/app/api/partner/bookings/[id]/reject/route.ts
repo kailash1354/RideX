@@ -5,6 +5,7 @@ import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
 import axios from "axios";
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 
 // POST only, reject changes data so GET is wrong
 export async function POST(
@@ -18,6 +19,7 @@ export async function POST(
             return NextResponse.json({ message: "unauthorized" }, { status: 401 })
         }
         const id = (await context.params).id
+        if (!mongoose.isValidObjectId(id)) return NextResponse.json({message:"invalid booking id"},{status:400})
         await connectDb()
         const me = await User.findOne({ email: session.user.email })
         const booking = await Booking.findById(id)
@@ -30,7 +32,7 @@ export async function POST(
         }
         // double tap, already rejected, say ok again
         if (booking.bookingStatus === "rejected") {
-            return NextResponse.json({ success: "true" }, { status: 200 })
+            return NextResponse.json({ success: true }, { status: 200 })
         }
         // not pending anymore, do nothing
         if (booking.bookingStatus !== "requested") {
@@ -45,12 +47,12 @@ export async function POST(
             await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
                 event: "reject-booking",
                 userId: booking.user,
-                data: booking.bookingStatus
+                data: {bookingId: booking._id, status: booking.bookingStatus}
             }, { timeout: 4000 })
         } catch (e) {
             // ping failed, reject is still saved
         }
-        return NextResponse.json({ success: "true" }, { status: 200 })
+        return NextResponse.json({ success: true }, { status: 200 })
     } catch (error) {
         return NextResponse.json(
             { message: "reject booking failed" },

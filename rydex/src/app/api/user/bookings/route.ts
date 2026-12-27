@@ -27,9 +27,9 @@ export async function GET(req:NextRequest) {
           // only my bookings, driver + vehicle filled in
           // -1 sort, new booking first
           const bookings=await Booking.find({user:user._id}).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires")
-          .populate({ path: "user", select: "-password -otp -otpExpiresAt" })
-          .populate({ path: "driver", select: "-password -otp -otpExpiresAt" })
-          .populate("vehicle")
+          .populate({ path: "user", select: "name mobileNumber" })
+          .populate({ path: "driver", select: "name mobileNumber" })
+          .populate("vehicle").sort({createdAt:-1}).limit(100)
           .sort({createdAt:-1})
 
           // driver or vehicle may be deleted, page needs a name

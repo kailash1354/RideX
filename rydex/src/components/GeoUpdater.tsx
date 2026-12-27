@@ -9,6 +9,7 @@ function GeoUpdater({userId:propUserId}:{userId?:string}) {
     // id from prop on home, else from redux on every other page
     const { userData } = useSelector((state: RootState) => state.user)
     const userId = propUserId || userData?._id
+    const isPartner = userData?.role === 'partner'
 
     const socketRef=useRef<any>(null)
 
@@ -25,12 +26,17 @@ function GeoUpdater({userId:propUserId}:{userId?:string}) {
     sendIdentity()
     socket.on("connect",sendIdentity)
 
-    if(!navigator.geolocation){
+    // only partners share GPS, riders just need identity for accept events
+    if(!isPartner || !navigator.geolocation){
         return ()=>{socket.off("connect",sendIdentity)}
     }
+    let lastSent=0
 
      // location changed, send new point
      const watcher=navigator.geolocation.watchPosition(({coords})=>{
+        // throttle: one db write every 5 seconds is enough
+        if(Date.now()-lastSent<5000)return
+        lastSent=Date.now()
         // send fresh lat/long to server over socket
         socketRef.current.emit("update-location",{
             userId,
@@ -54,7 +60,7 @@ function GeoUpdater({userId:propUserId}:{userId?:string}) {
     }
 
 
-    },[userId])
+    },[userId,isPartner])
 
   return null
 }

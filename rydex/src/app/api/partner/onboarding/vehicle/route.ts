@@ -24,6 +24,10 @@ export async function POST(req: Request) {
             )
         }
 
+        // admin must never demote themselves by posting a vehicle
+        if (user.role === "admin") {
+            return Response.json({ message: "admin cannot become partner" }, { status: 403 })
+        }
         // vehicle details from form
         const { type, number, vehicleModel } = await req.json()
         if (!type || !number || !vehicleModel) {

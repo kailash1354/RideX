@@ -12,15 +12,17 @@ import { Server } from "socket.io"
 import User from "./models/user.model.js"
 
 // only these events can be sent through /emit
-const allowedEvents=["new-booking","accept-booking","reject-booking"]
+const allowedEvents=["new-booking","accept-booking","reject-booking","cancel-booking"]
 
 // check id format before asking db
-const isValidId=(id)=>typeof id==="string" && mongoose.Types.ObjectId.isValid(id)
+const isValidId=(id)=>typeof id==="string" && /^[0-9a-f]{24}$/i.test(id)
 
 const connectDb=async (retry=true) => {
     try {
         await mongoose.connect(mongodbUrl)
         console.log("db connected")
+        // server restarted: old socket ids are dead, nobody is online yet
+        await User.updateMany({},{isOnline:false,socketId:null})
     } catch (error) {
         console.log("db connect failed:",error.message)
         // try one more time after 5 seconds
@@ -43,6 +45,8 @@ const io=new Server(server,{
 })
 
 
+app.get("/health",(req,res)=>res.json({ok:true}))
+
 // main app posts here to ping one user
 app.post("/emit",async (req,res)=>{
 const {event,userId,data}=req.body || {}
@@ -51,12 +55,12 @@ if(!userId || !event || !allowedEvents.includes(event) || !isValidId(userId)){
     return res.status(400).json({success:false,message:"invalid userId or event"})
 }
 try {
-    const user=await User.findById(userId)
-    // user gone, or not online right now
-    if(!user || !user.socketId || !io.sockets.sockets.has(user.socketId)){
+    // send to the user room: every open tab of that user gets it
+    const room=io.sockets.adapter.rooms.get(`user-${userId}`)
+    if(!room || room.size===0){
         return res.json({success:false,message:"user offline"})
     }
-    io.to(user.socketId).emit(event,data)
+    io.to(`user-${userId}`).emit(event,data)
     return res.json({success:true})
 } catch (error) {
     console.log("emit error:",error.message)
@@ -72,7 +76,15 @@ io.on("connection",(socket)=>{
       try {
         // bad id, ignore it, do not crash
         if(!isValidId(userId))return
+        // account switch on same socket: old user goes offline first
+        if(socket.userId && socket.userId!==userId){
+          socket.leave(`user-${socket.userId}`)
+          await User.findOneAndUpdate(
+            {_id:socket.userId,socketId:socket.id},
+            {socketId:null,isOnline:false})
+        }
         socket.userId=userId
+        socket.join(`user-${userId}`)
         await User.findByIdAndUpdate(userId,{
           socketId:socket.id,
           isOnline:true
@@ -86,9 +98,15 @@ io.on("connection",(socket)=>{
    // save driver location, [lng, lat] order
    socket.on("update-location",async (payload)=>{
     try {
-      const {userId,latitude,longitude}=payload || {}
+      const {latitude,longitude}=payload || {}
+      // trust socket identity, not the id inside payload
+      const userId=socket.userId
       if(!isValidId(userId))return
+      if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||
+         latitude<-90||latitude>90||longitude<-180||longitude>180)return
       await User.findByIdAndUpdate(userId,{
+          socketId:socket.id,
+          isOnline:true,
           location:{
               type:"Point",
               coordinates:[longitude,latitude]
@@ -110,12 +128,19 @@ io.on("connection",(socket)=>{
     }
    })
 
+   // leave room when page closes, no cross-ride leaks
+   socket.on("leave-ride",(bookingId)=>{
+    try { if(bookingId) socket.leave(`ride-${bookingId}`) } catch(e){}
+   })
+
    // send driver location to the ride room
    socket.on("driver-location-update",(payload)=>{
     try {
       const {bookingId,latitude,longitude}=payload || {}
       if(!bookingId)return
+      if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return
       io.to(`ride-${bookingId}`).emit("driver-location",{
+          bookingId,
           latitude,
           longitude
       })
@@ -139,10 +164,13 @@ io.on("connection",(socket)=>{
    socket.on("disconnect",async ()=>{
     try {
       if(!socket.userId || !isValidId(socket.userId))return
-      await User.findByIdAndUpdate(socket.userId,{
-          socketId:null,
-          isOnline:false
-        })
+      // another tab of same user still open: stay online
+      const room=io.sockets.adapter.rooms.get(`user-${socket.userId}`)
+      if(room && room.size>0)return
+      // only clear if db still points at this socket
+      await User.findOneAndUpdate(
+        {_id:socket.userId,socketId:socket.id},
+        {socketId:null,isOnline:false})
     } catch (error) {
       console.log("disconnect error:",error.message)
     }

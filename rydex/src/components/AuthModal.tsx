@@ -125,9 +125,32 @@ function AuthModal({ open, onClose }: propType) {
     }
   };
 
+  // resend otp: same register call, server sends a fresh code
+  const handleResendOtp = async () => {
+    if (loading) return
+    setLoading(true); setErr("")
+    try {
+      await axios.post("/api/auth/register", {
+        name: name.trim() || "User",
+        email: email.trim().toLowerCase(),
+        password: password || "resend-only",
+      })
+      setErr("new otp sent, check inbox and spam folder")
+    } catch (error:any) {
+      setErr(error.response?.data?.message ?? "could not resend otp")
+    } finally { setLoading(false) }
+  }
   // type one digit, focus moves to next box
   const handleChangeOtp = (index: number, value: string) => {
-    // only single digit allowed in each box
+    // pasted full code fills all boxes at once
+    const digits = value.replace(/\D/g, "")
+    if (digits.length > 1) {
+      const updated = ["","","","","",""]
+      digits.slice(0,6).split("").forEach((d,i)=>{ updated[i]=d })
+      setOtp(updated)
+      document.getElementById(`otp-${Math.min(digits.length,6)-1}`)?.focus()
+      return
+    }
     if (!/^[0-9]?$/.test(value)) return;
     const updated = [...otp];
     updated[index] = value;
@@ -161,14 +184,14 @@ function AuthModal({ open, onClose }: propType) {
               exit={{ opacity: 0, scale: 0.95, y: 40 }}
               className="fixed inset-0 z-[100] flex items-center justify-center px-4"
             >
-              <div className="relative w-full max-w-md rounded-3xl bg-white border border-black/10 shadow-[0_40px_100px_rgba(0,0,0,0.35)] p-6 sm:p-8 text-black">
+              <div className="relative w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl bg-white border border-black/10 shadow-[0_40px_100px_rgba(0,0,0,0.35)] p-6 sm:p-8 text-black">
                 {/* cross button closes popup */}
-                <div
+                <button aria-label="Close"
                   className="absolute right-4 top-4 text-gray-500 hover:text-black transition"
                   onClick={onClose}
                 >
                   <X size={20} />
-                </div>
+                </button>
                 <div className="mb-6 text-center">
                   <h1 className="text-3xl font-extrabold tracking-widest">
                     RideX
@@ -188,12 +211,7 @@ function AuthModal({ open, onClose }: propType) {
                   transition"
                   onClick={handleGoogleLogin}
                 >
-                  <Image
-                    src="/google.png"
-                    alt="Google"
-                    width={20}
-                    height={20}
-                  />
+                  <span className="w-5 h-5 rounded-full border border-black/20 flex items-center justify-center text-xs font-black">G</span>
                   Continue with Google
                 </button>
 
@@ -349,7 +367,8 @@ function AuthModal({ open, onClose }: propType) {
                             key={i}
                             id={`otp-${i}`}
                             value={digit}
-                            maxLength={1}
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
                             className="w-10 h-12 sm:w-12
                             text-center text-lg font-semibold
                             rounded-xl bg-white
@@ -362,7 +381,8 @@ function AuthModal({ open, onClose }: propType) {
 
                       {err && <p className="text-red-500 ">*{err}</p>}
                       <button
-                        className="mt-6 w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 flex justify-center items-center transition"
+                        disabled={loading}
+                        className="mt-6 w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 disabled:opacity-50 flex justify-center items-center transition"
                         onClick={handleVerifyEmail}
                       >
                         {!loading ? (
@@ -375,6 +395,10 @@ function AuthModal({ open, onClose }: propType) {
                           />
                         )}
                       </button>
+                      <div className="mt-4 flex items-center justify-between text-sm">
+                        <button onClick={()=>{setErr("");setStep("signup")}} className="text-gray-500 hover:text-black font-medium">Back</button>
+                        <button disabled={loading} onClick={handleResendOtp} className="text-black font-semibold hover:underline disabled:opacity-50">Resend OTP</button>
+                      </div>
                     </motion.div>
                   )}
                 </div>

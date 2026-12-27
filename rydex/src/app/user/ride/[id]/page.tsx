@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic'
 // leaflet needs the browser, so no ssr
 const LiveRideMap=dynamic(() => import("@/components/LiveRideMap"), { ssr: false })
 import PanelContent from '@/components/PanelContent'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { getSocket } from '@/lib/socket'
 import CompletedScreen from '@/components/CompletedScreen'
 
@@ -53,6 +53,7 @@ function page() {
     // booking data and loading state
     const [booking, setBooking] = useState<IBooking | null>(null)
     const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState(false)
     // driver, pickup and drop map points
     const [driverPos, setDriverPos] = useState<[number, number] | null>(null)
     const [pickUpPos, setPickUpPos] = useState<[number, number] | null>(null)
@@ -69,6 +70,7 @@ function page() {
 
     // booking id from URL
     const {id}=useParams()
+    const router=useRouter()
     // load this booking, then poll status every 5 seconds
     // no socket event for status change, so polling keeps screen live:
     // confirmed -> started -> completed shows without refresh
@@ -94,6 +96,7 @@ function page() {
                     clearInterval(timer)
                 }
             } catch (error: any) {
+                if (first) setLoadError(true)
             } finally {
                 if (first) setLoading(false)
             }
@@ -111,8 +114,10 @@ function page() {
     // join this ride room, driver location comes live
     useEffect(() => {
        const socket=getSocket()
-        // join room of this ride only
-        socket.emit("join-ride",id)
+        // join room now and re-join after reconnect, rooms die on disconnect
+        const join=()=>socket.emit("join-ride",id)
+        join()
+        socket.on("connect",join)
         // driver point moves live on map
         // named handler, cleanup removes only this listener
         const onDriverLocation = ({latitude,longitude}:any)=>{
@@ -124,6 +129,8 @@ function page() {
        // stop listening when page closes
        return ()=>{
         socket.off("driver-location",onDriverLocation)
+        socket.off("connect",join)
+        socket.emit("leave-ride",id)
        }
     }, [id])
 
@@ -146,11 +153,22 @@ function page() {
             )
         }
 
+    // booking not found / load failed: clear screen, not a fake map
+    if (!booking && !loading) {
+        return (
+            <div className='h-screen w-full bg-zinc-100 flex items-center justify-center px-4'>
+                <div className='bg-white rounded-3xl border border-zinc-200 p-8 text-center max-w-md'>
+                    <h1 className='text-2xl font-black text-zinc-900 mb-2'>{loadError ? "Could not load ride" : "Ride not found"}</h1>
+                    <p className='text-zinc-500 text-sm mb-6'>This ride may have ended or the link is wrong.</p>
+                    <button onClick={()=>router.push("/user/bookings")} className='bg-zinc-900 text-white font-bold text-sm px-6 py-3 rounded-2xl'>My Bookings</button>
+                </div>
+            </div>)
+    }
     // pick labels and numbers for this status
     const cfg = STATUS_LABEL[booking?.bookingStatus as BookingStatus] ?? STATUS_LABEL.confirmed
     // chat only while driver is coming
     const isActive = ["confirmed", "started"].includes(status)
-    const canChat = booking?.bookingStatus === "confirmed"
+    const canChat = booking?.bookingStatus === "confirmed" || booking?.bookingStatus === "started"
     // ETA to pickup first, then to drop
     const displayEta = status === "confirmed" ? etaToPickUp : etaToDrop
     const displayDistance = status === "confirmed" ? distanceToPickUp : distanceToDrop

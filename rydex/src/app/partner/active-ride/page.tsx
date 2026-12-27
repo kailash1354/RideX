@@ -87,21 +87,32 @@ function page() {
     const [dropOtpError, setDropOtpError] = useState("");
  const router=useRouter()
     // reached pickup - send OTP to customer, enter it here
+    const [sendingOtp, setSendingOtp] = useState(false)
     const handleSendPickUpOtp = async () => {
+        if (sendingOtp) return
+        setSendingOtp(true); setOtpError("")
         try {
-            const { data } = await axios.post("/api/partner/bookings/otp/pickup/send", { bookingId: booking?._id })
-            // otp sent, now show the box to type it
+            await axios.post("/api/partner/bookings/otp/pickup/send", { bookingId: booking?._id })
             setOtpMode(true)
         } catch (error: any) {
-        }
+            // 429 = otp already sent, still open the box so driver can type it
+            if (error?.response?.status === 429) setOtpMode(true)
+            setOtpError(error?.response?.data?.message || "Could not send OTP, try again")
+            setOtpMode(true)
+        } finally { setSendingOtp(false) }
     }
     // reached drop - same flow, otp goes to customer
     const handleSendDropOtp = async () => {
+        if (sendingOtp) return
+        setSendingOtp(true); setDropOtpError("")
         try {
-            const { data } = await axios.post("/api/partner/bookings/otp/drop/send", { bookingId: booking?._id })
+            await axios.post("/api/partner/bookings/otp/drop/send", { bookingId: booking?._id })
             setDropOtpMode(true)
-        } catch (error) {
-        }
+        } catch (error:any) {
+            if (error?.response?.status === 429) setDropOtpMode(true)
+            setDropOtpError(error?.response?.data?.message || "Could not send OTP, try again")
+            setDropOtpMode(true)
+        } finally { setSendingOtp(false) }
     }
     // correct OTP starts the ride
     const handleVerifyPickUpOtp = async () => {
@@ -148,6 +159,8 @@ function page() {
                 // on poll, keep local booking: completed screen needs it
                 if(!data){
                     if (first) setBooking(null)
+                    // ride vanished mid-way = cancelled by customer, say so
+                    else setStatus((prev)=> prev==="completed" ? prev : "cancelled")
                     return
                 }
                 setBooking(data)
@@ -188,7 +201,7 @@ function page() {
 
         }
             ,
-            (error) => { console.log("gps error", error) }
+            (error) => { setOtpError("Location is off - customer cannot see you moving") }
             ,
             { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
 
@@ -203,7 +216,10 @@ function page() {
 
         if (!booking?._id) return;
         const socket = getSocket()
-        socket.emit("join-ride", booking?._id)
+        // join now and re-join after every reconnect, rooms die on disconnect
+        const join = () => socket.emit("join-ride", booking?._id)
+        join()
+        socket.on("connect", join)
         // location coming back on socket, move driver pin
         // named handler, cleanup removes only this listener
         const onDriverLocation = ({ latitude, longitude }: any) => {
@@ -214,6 +230,8 @@ function page() {
         socket.on("driver-location", onDriverLocation)
         return () => {
             socket.off("driver-location", onDriverLocation)
+            socket.off("connect", join)
+            socket.emit("leave-ride", booking?._id)
         }
     }, [booking?._id])
     // still fetching ride, show spinner only
@@ -246,7 +264,7 @@ function page() {
     const cfg = STATUS_LABEL[booking?.bookingStatus as BookingStatus] ?? STATUS_LABEL.confirmed
     const isActive = ["confirmed", "started"].includes(status)
     // chat only before ride starts
-    const canChat = booking?.bookingStatus === "confirmed"
+    const canChat = booking?.bookingStatus === "confirmed" || booking?.bookingStatus === "started"
     // confirmed = time to pickup, started = time to drop
     const displayEta = status === "confirmed" ? etaToPickUp : etaToDrop
     const displayDistance = status === "confirmed" ? distanceToPickUp : distanceToDrop

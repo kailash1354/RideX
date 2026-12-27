@@ -45,6 +45,9 @@ export interface IBooking {
     paymentStatus: PaymentStatus
     // razorpay order made for this booking, verify must match it
     razorpayOrderId?: string
+    razorpayPaymentId?: string
+    completedAt?: Date
+    otpAttempts?: number
     paymentDeadline:Date
     adminCommission: number
     partnerAmount: number
@@ -129,6 +132,18 @@ const bookingSchema = new mongoose.Schema<IBooking>({
     razorpayOrderId:{
      type:String
     },
+    razorpayPaymentId:{
+     type:String
+    },
+    // when ride actually finished, earnings group by this day
+    completedAt:{
+     type:Date
+    },
+    // wrong otp tries, reset on every new otp send
+    otpAttempts:{
+     type:Number,
+     default:0
+    },
     // pay before this time, else booking expires
     paymentDeadline:{
      type:Date
@@ -163,6 +178,11 @@ const bookingSchema = new mongoose.Schema<IBooking>({
 
 
 }, { timestamps: true })
+
+// fast lookups for bookings lists, pending queue and earnings
+bookingSchema.index({user:1, bookingStatus:1})
+bookingSchema.index({driver:1, bookingStatus:1, createdAt:-1})
+bookingSchema.index({bookingStatus:1, paymentStatus:1, completedAt:-1})
 
 
 const Booking=mongoose.models.Booking || mongoose.model("Booking",bookingSchema)

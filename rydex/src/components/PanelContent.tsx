@@ -27,6 +27,10 @@ const getVehicleIcon = (vehicleType?: string) => {
 
 // all ride data comes from parent, nothing fetched here
 function PanelContent({ isActive, displayDistance, displayEta, cfg, status, booking, paymentStatus, canChat, chatOpen, onChatToggle, currentRole }: any) {
+    // show the OTHER person: rider sees driver, driver sees customer
+    const other = currentRole === "user" ? booking?.driver : booking?.user
+    const otherPhone = currentRole === "user" ? booking?.driverMobileNumber : booking?.userMobileNumber
+    const otherLabel = currentRole === "user" ? "driver" : "customer"
 
 
 
@@ -59,7 +63,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
             )}
 
             {/* customer card with fare and payment status */}
-            {booking?.user && (
+            {other && (
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -75,7 +79,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                         </div>
                         <div className='flex-1 min-w-0'>
                             <div className='flex items-center justify-between gap-2'>
-                                <p className='text-white font-bold text-base truncate'>{booking?.user?.name || "customer"}</p>
+                                <p className='text-white font-bold text-base truncate'>{other?.name || otherLabel}</p>
                                 <div className='flex items-center gap-1 bg-white/10 px-2 py-1 rounded-full flex-shrink-0'>
                                     <IndianRupee size={10} className="text-amber-400" />
                                     <span className='text-white text-xs font-semibold'>{booking.fare}</span>
@@ -97,9 +101,9 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                     {isActive && (
                         <div className='flex gap-2 mt-2'>
                             {/* tap opens phone dialer */}
-                            {booking.userMobileNumber && (
+                            {otherPhone && (
                                 <a
-                                    href={`tel:${booking.userMobileNumber}`}
+                                    href={`tel:${otherPhone}`}
                                     className={`flex items-center justify-center gap-2 bg-zinc-100 hover:bg-zinc-200 active:scale-[0.97] transition-all text-zinc-900 py-3 rounded-xl text-sm font-semibold ${canChat ? "flex-1" : "w-full"}`}
                                 >
                                     <Phone size={15} /> Call

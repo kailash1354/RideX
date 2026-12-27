@@ -44,11 +44,11 @@ function CompletedScreen({ booking, role }: { booking:any, role: string }) {
                     {/* trip complete heading, text by role */}
                     <p className='text-zinc-400 text-xs uppercase tracking-[0.25em] font-semibold text-center mb-2'>Trip Complete</p>
                     <h1 className='text-white text-3xl font-black text-center mb-1'>Ride Completed !</h1>
-                    <p className='text-zinc-500 text-sm text-center mb-8'>{role == "driver" ? "You have successfully dropped the customer." : "You have successfully dropped by driver"}</p>
+                    <p className='text-zinc-500 text-sm text-center mb-8'>{role == "driver" ? "You have successfully dropped the customer." : "Your driver dropped you safely."}</p>
                     {/* fare collected card */}
                     <div className='bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-3'>
                         <p className='text-zinc-500 text-[10px] uppercase tracking-widest font-semibold mb-1 text-center'>
-                       Fare Collected
+                       {role == "driver" ? "Fare Collected" : "Fare Paid"}
                         </p>
                         <p className='text-white text-5xl font-black flex items-center justify-center gap-1 mb-4'>
                             <IndianRupee size={30} strokeWidth={2.5}/> {booking.fare}
@@ -66,14 +66,14 @@ function CompletedScreen({ booking, role }: { booking:any, role: string }) {
                     </div>
 
 {/* customer name, if present */}
-{booking?.user && (
+{(role == "driver" ? booking?.user : booking?.driver) && (
     <div className='bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center gap-3 mb-3'>
      <div className='w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center flex-shrink-0'>
       <User size={20} className="text-zinc-400" />
      </div>
      <div >
-        <p className='text-zinc-500 text-[10px] uppercase tracking-wider font-semibold'>Customer</p>
-        <p className='text-white text-sm font-bold'>{booking?.user?.name??"user"}</p>
+        <p className='text-zinc-500 text-[10px] uppercase tracking-wider font-semibold'>{role == "driver" ? "Customer" : "Driver"}</p>
+        <p className='text-white text-sm font-bold'>{(role == "driver" ? booking?.user?.name : booking?.driver?.name) ?? "—"}</p>
      </div>
 
     </div>

@@ -1,12 +1,16 @@
 // find online vehicles near pickup
 // in: my lat/long + type, out: vehicle list
 import connectDb from "@/lib/db";
+import { auth } from "@/auth";
+import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req:NextRequest) {
     try {
+        const session = await auth()
+        if (!session?.user?.email) return NextResponse.json({message:"unauthorized"},{status:401})
         await connectDb()
         const {latitude,longitude,vehicleType}=await req.json()
         // must be real numbers in range, 0 is a valid coordinate
@@ -65,14 +69,27 @@ export async function POST(req:NextRequest) {
             )
         }
 
-        // their approved vehicles, of chosen type if given
-        // max 20 results, no need to send a huge list
-        const vehicles=await Vehicle.find({
-            owner:{$in:partnerIds},
+        // busy drivers on a live ride should not show in search
+        const busy = await Booking.find({bookingStatus:{$in:["confirmed","started"]}}).select("driver")
+        const busyIds = new Set(busy.map(b=>String(b.driver)))
+        const freeIds = partnerIds.filter(id=>!busyIds.has(String(id)))
+        let vehicles=await Vehicle.find({
+            owner:{$in:freeIds},
             ...(vehicleType?{type:vehicleType}:{}),
             status:"approved",
             isActive:true
         }).limit(20).lean()
+        // nearby partners have no usable vehicle: fall back to any online partner
+        if(vehicles.length===0){
+            const anyPartners=await User.find({role:"partner",isOnline:true,partnerStatus:"approved"}).limit(20)
+            const anyIds=anyPartners.map(p=>p._id).filter(id=>!busyIds.has(String(id)))
+            vehicles=await Vehicle.find({
+                owner:{$in:anyIds},
+                ...(vehicleType?{type:vehicleType}:{}),
+                status:"approved",
+                isActive:true
+            }).limit(20).lean()
+        }
 
        return NextResponse.json(
                 vehicles,

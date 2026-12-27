@@ -5,6 +5,7 @@ import Booking from "@/models/booking.model";
 import ChatMessage from "@/models/chatMessage.model";
 import User from "@/models/user.model";
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 
 export async function POST(req: NextRequest) {
     try {
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest) {
         }
         // chat opens again, reload old messages
         const { bookingId } = await req.json()
+        if (!mongoose.isValidObjectId(bookingId)) return NextResponse.json({message:"invalid booking id"},{status:400})
         const booking = await Booking.findById(bookingId)
         if (!booking) {
             return NextResponse.json({ message: "booking not found" }, { status: 400 })
@@ -30,7 +32,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ message: "unauthorized" }, { status: 403 })
         }
         // get full chat by booking id, old first
-        const msgs = await ChatMessage.find({ bookingId }).sort({ createdAt: 1 })
+        const msgs = await ChatMessage.find({ bookingId }).sort({ createdAt: -1 }).limit(200)
+        msgs.reverse()
         return NextResponse.json(msgs, { status: 200 })
     } catch (error) {
         return NextResponse.json(

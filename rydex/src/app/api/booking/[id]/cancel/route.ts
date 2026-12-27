@@ -4,6 +4,7 @@ import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
 import mongoose from "mongoose";
+import axios from "axios";
 import { NextRequest, NextResponse } from "next/server";
 
 // POST only, cancel changes data so GET is wrong
@@ -37,7 +38,7 @@ export async function POST(
         }
         // double tap, already cancelled, say ok again
         if (booking.bookingStatus === "cancelled") {
-            return NextResponse.json({ success: "true" }, { status: 200 })
+            return NextResponse.json({ success: true }, { status: 200 })
         }
         // confirmed or started ride cannot cancel here
         // requested and awaiting_payment are still safe
@@ -47,7 +48,15 @@ export async function POST(
         // change status, do not delete booking
         booking.bookingStatus = "cancelled"
         await booking.save()
-        return NextResponse.json({ success: "true" }, { status: 200 })
+        // tell driver live, pending list removes it without refresh
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+                event: "cancel-booking",
+                userId: booking.driver,
+                data: {bookingId: booking._id, status: "cancelled"}
+            }, { timeout: 4000 })
+        } catch (e) {}
+        return NextResponse.json({ success: true }, { status: 200 })
     } catch (error) {
         return NextResponse.json(
             { message: "cancel booking error" },

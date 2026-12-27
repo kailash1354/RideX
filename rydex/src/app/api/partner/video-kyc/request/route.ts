@@ -4,11 +4,11 @@ import connectDb from "@/lib/db"
 import User from "@/models/user.model"
 
 
-export async function GET() {
+export async function POST() {
     try {
           await connectDb()
         const session = await auth()
-        if (!session || !session.user?.email) {
+        if (!session || !session.user?.email || session.user.role !== "partner") {
             return Response.json({ message: "unauthorized" }
                 , { status: 400 }
             )

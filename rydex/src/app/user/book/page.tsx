@@ -263,11 +263,16 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                 <input
                   type="tel"
                   value={mobile}
-                  onChange={e => setMobile(e.target.value.replace(/\D/g, ""))}
+                  onChange={e => {
+                    // paste +91 or 0 prefix: keep last 10 digits only
+                    let d = e.target.value.replace(/\D/g, "")
+                    if (d.length > 10) d = d.slice(-10)
+                    setMobile(d)
+                  }}
                   placeholder="Enter your mobile number"
                   inputMode="numeric"
-                  maxLength={15}
-                  className="flex-1 bg-transparent text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 outline-none"
+                  maxLength={13}
+                  className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 outline-none"
                 />
                 {/* green tick at 10 digits */}
                 <AnimatePresence>
@@ -281,7 +286,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                 </AnimatePresence>
               </div>
 
-              <p className='text-zinc-400 text-[10px] mt-1.5 ml-1'>Ride updates will be sent to this number</p>
+              <p className='text-zinc-400 text-[10px] mt-1.5 ml-1'>{mobile.length>0 && mobile.length!==10 ? `Enter 10 digit mobile number (${mobile.length}/10)` : "Ride updates will be sent to this number"}</p>
 
 
             </motion.div>
@@ -325,7 +330,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                     }}
                     value={pickUp}
                       placeholder="Pickup location"
-                      className="flex-1 bg-transparent text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 outline-none"
+                      className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 outline-none"
                     />
                     {/* use current location button */}
                     <motion.button
@@ -396,7 +401,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                     disabled={!pickUpCountry}
                     value={drop}
                       placeholder={pickUpCountry?"Drop Location":"Select Pick up Location First"}
-                      className="flex-1 bg-transparent text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 outline-none"
+                      className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 outline-none"
                     />
                  
                  <Navigation size={14} className='text-zinc-300 flex-shrink-0'/>

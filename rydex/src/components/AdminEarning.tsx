@@ -3,6 +3,7 @@
 import axios from 'axios'
 import { BarChart2, Star, TrendingDown, TrendingUp, Zap } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import { AnimatePresence, motion } from "motion/react"
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 
@@ -15,8 +16,7 @@ function AdminEarning() {
     // last 7 days data for chart
     const [earningData, setEarningData] = useState<Earning[]>([])
     // load earnings when page opens
-    useEffect(() => {
-        const fetchEarning = async () => {
+    const fetchEarning = async () => {
             try {
                 // admin earnings from backend
                 const { data } = await axios.get("/api/admin/earning")
@@ -25,8 +25,9 @@ function AdminEarning() {
             } catch (error) {
             }
         }
-        fetchEarning()
-    }, [])
+    useEffect(() => { fetchEarning() }, [])
+    // ride completes -> chart updates on its own
+    useAutoRefresh(fetchEarning,60000)
 
 
     // total, average, best day, all worked out here
@@ -40,7 +41,7 @@ function AdminEarning() {
     const delta = today && yesterDay ? today.earnings - yesterDay.earnings : 0
     const deltaPositive = delta >= 0
     // percent change from yesterday
-    const deltaPct = yesterDay ? Math.abs(Math.round((delta / yesterDay.earnings) * 100)) : 0;
+    const deltaPct = yesterDay?.earnings ? Math.abs(Math.round((delta / yesterDay.earnings) * 100)) : 0;
 
 
     // rupee format with commas
@@ -118,7 +119,7 @@ function AdminEarning() {
                 </div>
             </div>
             {/* best day, average, today cards */}
-            <div className='grid grid-cols-3 gap-3 mb-6'>
+            <div className='grid grid-cols-1 min-[420px]:grid-cols-3 gap-3 mb-6'>
                 {metrics.map((m, i) => (
                     <motion.div
                         key={m.label}

@@ -9,6 +9,8 @@ import { div } from 'motion/react-client'
 import React, { useEffect, useState } from 'react'
 import { motion } from "motion/react"
 import { useRouter } from 'next/navigation'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
+import { getSocket } from '@/lib/socket'
 // shape of one booking coming from api
 interface IBooking {
     user: IUser
@@ -52,9 +54,9 @@ function page() {
     const [loading, setLoading] = useState(false)
   const router=useRouter()
     // fetch all once, filtering happens on client
-    useEffect(() => {
-        const fetch = async () => {
-            setLoading(true)
+    // silent=true on poll, list must not blank every 10 seconds
+    const fetchBookings = async (silent=false) => {
+            if(!silent) setLoading(true)
             try {
                 const { data } = await axios.get("/api/partner/bookings")
                 setBookings(Array.isArray(data) ? data : [])
@@ -62,9 +64,24 @@ function page() {
             } catch (error: any) {
                 setLoading(false)
             }
+    }
+    useEffect(() => { fetchBookings() }, [])
+    // status changes show on their own, no manual refresh
+    useAutoRefresh(()=>fetchBookings(true),10000)
+    useEffect(()=>{
+        const socket=getSocket()
+        const onUpdate=()=>fetchBookings(true)
+        socket.on("new-booking",onUpdate)
+        socket.on("accept-booking",onUpdate)
+        socket.on("reject-booking",onUpdate)
+        socket.on("cancel-booking",onUpdate)
+        return ()=>{
+            socket.off("new-booking",onUpdate)
+            socket.off("accept-booking",onUpdate)
+            socket.off("reject-booking",onUpdate)
+            socket.off("cancel-booking",onUpdate)
         }
-        fetch()
-    }, [])
+    },[])
 
     // turn date into short readable form for card
     const formatDate = (dateString: string) => {
@@ -80,6 +97,7 @@ function page() {
     // different badge colour per status
     const getStatusColor = (status: string) => {
         const colors: Record<string, string> = {
+            started: "bg-violet-50 text-violet-700 border-violet-200",
             confirmed: "bg-emerald-50 text-emerald-700 border-emerald-200",
             completed: "bg-teal-50 text-teal-700 border-teal-200",
             requested: "bg-amber-50 text-amber-700 border-amber-200",

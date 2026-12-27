@@ -30,6 +30,8 @@ function RideChat({ currentRole, bookingId, userName, driverName }: any) {
     const [suggestions, setSuggestions] = useState<string[]>([])
     const [showAI, setShowAI] = useState(false)
     const [aiLoading, setAiLoading] = useState(false)
+    const [sending, setSending] = useState(false)
+    const [sendError, setSendError] = useState("")
     // invisible end point, used for auto scroll
     const messagesEndRef=useRef<HTMLDivElement>(null)
 
@@ -40,7 +42,8 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
     // save first, then send live over socket
     const sendMsg = async () => {
         const cleanText = text.trim()
-        if (!cleanText) return
+        if (!cleanText || sending) return
+        setSending(true); setSendError("")
         const socket=getSocket()
         try {
             // save message in DB first
@@ -54,9 +57,10 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
             socket.emit("chat-message",data)
             // sent, clear the input box
             setText("")
-        } catch (error) {
+        } catch (error:any) {
             // send failed, keep the typed text so user can retry
-        }
+            setSendError(error?.response?.data?.message || "Message not sent, try again")
+        } finally { setSending(false) }
     }
     // load old messages when chat opens
     const getAllMsgs = async () => {
@@ -66,7 +70,11 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                 bookingId
             })
             const list = Array.isArray(data) ? data : []
-            setMessages(list)
+            // merge with live ones that arrived during fetch, no duplicates
+            setMessages(prev=>{
+                const ids=new Set(list.map((m:any)=>m._id))
+                return [...list, ...prev.filter((m:any)=>m._id && !ids.has(m._id))]
+            })
             // keep latest message TEXT for AI context
             // storing the whole object sent "[object Object]" to the backend
             setLastMessage(list[list.length - 1]?.text || "")
@@ -83,22 +91,26 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
     // load history once on open
     useEffect(() => {
         getAllMsgs()
-    }, [])
+    }, [bookingId])
 
     // incoming messages join the list live
     useEffect(()=>{
        const socket=getSocket()
        // new message arrives, add to list
        // named handler, cleanup removes only this listener
+       // join room here too, chat must not depend on parent page
+       const join=()=>socket.emit("join-ride",bookingId)
+       join()
+       socket.on("connect",join)
        const onChatMessage = (data:any)=>{
         if (!data || data.bookingId !== bookingId) return
-        setMessages(prev=>[...prev,data])
+        setMessages(prev=> prev.some((m:any)=>m._id && m._id===data._id) ? prev : [...prev,data])
         if (data.text) setLastMessage(data.text)
        }
        socket.on("chat-message",onChatMessage)
 
        // stop listening when chat closes
-       return ()=>{socket.off("chat-message",onChatMessage)}
+       return ()=>{socket.off("chat-message",onChatMessage); socket.off("connect",join)}
     },[bookingId])
     // get reply ideas from the last message
     const getAISuggestions = async () => {
@@ -180,7 +192,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                                     : "bg-white border border-zinc-200 text-zinc-900 rounded-bl-sm"
                                     }`}>
                                     <p className='break-words'>{m.text}</p>
-                                    <span className='text-[8px] text-gray-200'>{formatTime(m.createdAt)}</span>
+                                    <span className='text-[8px] text-zinc-400'>{formatTime(m.createdAt)}</span>
 
                                 </div>
 

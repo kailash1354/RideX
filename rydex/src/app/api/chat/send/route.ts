@@ -5,6 +5,7 @@ import Booking from "@/models/booking.model";
 import ChatMessage from "@/models/chatMessage.model";
 import User from "@/models/user.model";
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 
 export async function POST(req: NextRequest) {
     try {
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
         if (!text || typeof text !== "string" || !text.trim() || text.length > 1000) {
             return NextResponse.json({ message: "invalid message" }, { status: 400 })
         }
+        if (!mongoose.isValidObjectId(bookingId)) return NextResponse.json({message:"invalid booking id"},{status:400})
         const booking = await Booking.findById(bookingId)
         if (!booking) {
             return NextResponse.json({ message: "booking not found" }, { status: 400 })
@@ -36,6 +38,10 @@ export async function POST(req: NextRequest) {
             sender = "driver"
         } else {
             return NextResponse.json({ message: "unauthorized" }, { status: 403 })
+        }
+        // chat only while ride is live
+        if (!["confirmed","started"].includes(booking.bookingStatus)) {
+            return NextResponse.json({ message: "chat is closed for this ride" }, { status: 400 })
         }
         const msg = await ChatMessage.create({
             bookingId, sender, text: text.trim()

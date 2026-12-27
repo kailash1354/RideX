@@ -31,8 +31,10 @@ export async function GET(req: NextRequest) {
         }
         // payment time over, this booking is dead
         // mark expired, user is free to book again
-        if (booking.bookingStatus === "awaiting_payment" &&
-            booking.paymentDeadline && booking.paymentDeadline < new Date()) {
+        const requestedTooOld = booking.bookingStatus === "requested" &&
+            Date.now() - new Date(booking.createdAt).getTime() > 3 * 60 * 1000
+        if ((booking.bookingStatus === "awaiting_payment" &&
+            booking.paymentDeadline && booking.paymentDeadline < new Date()) || requestedTooOld) {
             booking.bookingStatus = "expired"
             await booking.save()
             return NextResponse.json({ booking: "idle" })

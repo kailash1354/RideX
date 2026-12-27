@@ -6,6 +6,7 @@ import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 
 // last otp time per booking, stops otp spam
 // simple memory map, resets when server restarts
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
             )
         }
         // need user too, for his email
+        if (!mongoose.isValidObjectId(bookingId)) return NextResponse.json({message:"invalid booking id"},{status:400})
         const booking = await Booking.findById(bookingId).populate("user")
         if (!booking) {
             return NextResponse.json({ message: "booking not found" }, { status: 400 })
@@ -50,13 +52,17 @@ export async function POST(req: NextRequest) {
         const otp = crypto.randomInt(1000, 10000).toString()
         // save otp so verify can match it
         booking.dropOtp = otp
+        booking.otpAttempts = 0
         booking.dropOtpExpires = new Date(Date.now() + 5 * 60 * 1000)
         await booking.save()
         // remember time, next otp only after a minute
         otpSentAt.set(String(bookingId), Date.now())
         // mail otp to user, not partner
         // user record may be deleted, check before use
-        if (booking.user?.email) {
+        if (!booking.user?.email) {
+            return NextResponse.json({ message: "customer email not found" }, { status: 400 })
+        }
+        try {
             await sendMail(booking.user.email, "Your Drop OTP - RideX",
                 `
         <div style="font-family:sans-serif;padding:20px">
@@ -69,6 +75,12 @@ export async function POST(req: NextRequest) {
           <b>RideX</b>
         </div>
         `)
+        } catch (mailError) {
+            // mail failed: clear otp + cooldown so driver can retry now
+            booking.dropOtp = ""; booking.dropOtpExpires = undefined
+            await booking.save()
+            otpSentAt.delete(String(bookingId))
+            return NextResponse.json({ message: "could not send otp email, try again" }, { status: 502 })
         }
         return NextResponse.json({ message: "drop otp sent" }, { status: 200 })
     } catch (error) {

@@ -17,6 +17,7 @@ function page() {
     const { id } = useParams()
     const [data, setData] = useState<IUser | null>(null)
     const [loading, setLoading] = useState(true)
+    const [loadError,setLoadError]=useState("")
     // vehicle, docs, bank shown in separate cards
     const [vehicleDetails, setVehicleDetails] = useState<IVehicle | null>(null)
     const [partnerDocs, setPartnerDocs] = useState<IPartnerDocs | null>(null)
@@ -37,7 +38,8 @@ function page() {
             setPartnerDocs(data.documents)
             setPartnerBank(data.bank)
             setLoading(false)
-        } catch (error) {
+        } catch (error:any) {
+            setLoadError(error?.response?.data?.message || "Could not load partner")
             setLoading(false)
         }
     }
@@ -57,6 +59,9 @@ function page() {
         )
     }
 
+    if (!loading && loadError) {
+        return (<div className="min-h-screen grid place-items-center px-4"><div className="bg-white rounded-3xl border p-8 text-center max-w-md"><h1 className="text-xl font-black mb-2">Could not load</h1><p className="text-sm text-gray-500 mb-6">{loadError}</p><button onClick={()=>router.push("/")} className="bg-black text-white font-bold text-sm px-6 py-3 rounded-2xl">Back to Dashboard</button></div></div>)
+    }
     // after approve partner can take rides
     const handleApprove=async ()=>{
         setApproveLoading(true)

@@ -23,7 +23,7 @@ const booking=await Booking.findOne({
     driver:user?._id,
     bookingStatus:{$in:[ "confirmed", "started"]}
 // full user, vehicle, driver details too
-}).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires").populate("user vehicle driver")
+}).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires").populate({path:"user",select:"name mobileNumber"}).populate("vehicle").populate({path:"driver",select:"name mobileNumber"})
 
 // send ride, or null if none
 return NextResponse.json(booking

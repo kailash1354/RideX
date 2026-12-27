@@ -15,7 +15,7 @@ const router=useRouter()
 
 
     return (
-        <div className='relative min-h-screen w-full overflow-hidden'>
+        <div className='relative min-h-screen w-full overflow-hidden bg-zinc-950'>
             {/* full screen background photo */}
             <div className='absolute inset-0 bg-cover bg-center' style={{ backgroundImage: "url('/heroImage.jpg')" }} />
             {/* dark layer so white text stays readable */}

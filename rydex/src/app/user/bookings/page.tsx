@@ -9,6 +9,8 @@ import { div } from 'motion/react-client'
 import React, { useEffect, useState } from 'react'
 import { motion } from "motion/react"
 import { useRouter } from 'next/navigation'
+import { useAutoRefresh } from '@/hooks/useAutoRefresh'
+import { getSocket } from '@/lib/socket'
 // one booking shape from backend
 interface IBooking {
 _id:string
@@ -55,21 +57,32 @@ function page() {
     const [loading, setLoading] = useState(false)
   const router=useRouter()
     // load bookings when page opens
-    useEffect(() => {
-        const fetch = async () => {
-            setLoading(true)
+    // silent=true on poll, list must not blank every 10 seconds
+    const fetchBookings = async (silent=false) => {
+            if(!silent) setLoading(true)
             try {
                 // my bookings from backend
                 const { data } = await axios.get("/api/user/bookings")
                 setBookings(Array.isArray(data) ? data : [])
                 setLoading(false)
-              // load failed, stop spinner
             } catch (error: any) {
                 setLoading(false)
             }
+    }
+    useEffect(() => { fetchBookings() }, [])
+    useAutoRefresh(()=>fetchBookings(true),10000)
+    useEffect(()=>{
+        const socket=getSocket()
+        const onUpdate=()=>fetchBookings(true)
+        socket.on("accept-booking",onUpdate)
+        socket.on("reject-booking",onUpdate)
+        socket.on("cancel-booking",onUpdate)
+        return ()=>{
+            socket.off("accept-booking",onUpdate)
+            socket.off("reject-booking",onUpdate)
+            socket.off("cancel-booking",onUpdate)
         }
-        fetch()
-    }, [])
+    },[])
 
     // date like 12 Dec, 4:30 pm
     const formatDate = (dateString: string) => {
@@ -85,6 +98,7 @@ function page() {
     // badge color for each status
     const getStatusColor = (status: string) => {
         const colors: Record<string, string> = {
+            started: "bg-violet-50 text-violet-700 border-violet-200",
             confirmed: "bg-emerald-50 text-emerald-700 border-emerald-200",
             completed: "bg-teal-50 text-teal-700 border-teal-200",
             requested: "bg-amber-50 text-amber-700 border-amber-200",
@@ -178,7 +192,7 @@ function page() {
                         <div className="bg-white rounded-xl shadow-sm p-12 text-center">
                             <Car className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                             <h1 className='text-lg font-medium text-gray-900'>No bookings yet</h1>
-                            <p className='text-gray-500 text-sm mt-1'>When customers book rides, they'll appear here</p>
+                            <p className='text-gray-500 text-sm mt-1'>Your booked rides will appear here</p>
                         </div>
                     )}
 

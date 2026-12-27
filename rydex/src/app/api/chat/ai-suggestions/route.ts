@@ -54,7 +54,7 @@ Output format:
 
 Input:
 ROLE:${role}
-RECENT_MESSAGE: ${String(lastMessage?.text || lastMessage || "").slice(0, 500)}`
+RECENT_MESSAGE: ${String(typeof lastMessage === "string" ? lastMessage : lastMessage?.text || "").slice(0, 500)}`
 
         // actual call to Gemini api, do not hang forever
         const response = await axios.post(geminiUrl, {

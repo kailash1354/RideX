@@ -20,5 +20,7 @@ const chatMessageSchema=new mongoose.Schema({
     }
 },{timestamps:true}) // createdAt tells message time
 
+chatMessageSchema.index({bookingId:1, createdAt:1})
+
 const ChatMessage=mongoose.models.ChatMessage || mongoose.model("ChatMessage",chatMessageSchema)
 export default ChatMessage

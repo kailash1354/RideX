@@ -73,6 +73,9 @@ const vehicleSchema=new mongoose.Schema<IVehicle>({
 },{timestamps:true})
 
 // reuse model if already made, hot reload safe
+vehicleSchema.index({owner:1})
+vehicleSchema.index({status:1, isActive:1})
+
 const Vehicle=mongoose.models.Vehicle || mongoose.model("Vehicle",vehicleSchema)
 export default Vehicle
 

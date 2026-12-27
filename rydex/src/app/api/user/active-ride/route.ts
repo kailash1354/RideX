@@ -25,7 +25,7 @@ if (!mongoose.Types.ObjectId.isValid(bookingId)) {
 
 // populate gives full objects, not just ids
 const me=await User.findOne({email:session.user.email})
-const booking=await Booking.findById(bookingId).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires").populate("user vehicle driver")
+const booking=await Booking.findById(bookingId).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires").populate({path:"user",select:"name mobileNumber"}).populate("vehicle").populate({path:"driver",select:"name mobileNumber"})
 // only rider or driver of this booking can see it
 const riderId=(booking?.user as any)?._id?.toString()
 const driverId=(booking?.driver as any)?._id?.toString()

@@ -52,6 +52,8 @@ const partnerBankSchema=new mongoose.Schema<IPartnerBank>({
 
 },{timestamps:true})
 
+partnerBankSchema.index({owner:1})
+
 const PartnerBank=mongoose.models.PartnerBank || mongoose.model("PartnerBank",partnerBankSchema)
 export default PartnerBank
 

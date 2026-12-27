@@ -13,6 +13,7 @@ import { signOut } from "next-auth/react";
 import { setUserData } from "@/redux/userSlice";
 import axios from "axios";
 import { disconnectSocket, getSocket } from "@/lib/socket";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 
 function Nav() {
   const pathName = usePathname();
@@ -34,6 +35,7 @@ function Nav() {
     // end nextauth session, stay on same page
     await signOut({ redirect: false });
     dispatch(setUserData(null));
+    setPendingCount(0);
     setProfileOpen(false);
     // reload home so role page switches to public
     router.push("/");
@@ -59,20 +61,19 @@ function Nav() {
       fetchCount();
     }
   }, [userData?.role, pathName]);
-  // new booking comes, badge goes up
+  // badge stays correct on its own: poll + live events
+  useAutoRefresh(()=>{ if(userData?.role=="partner") fetchCount() },15000);
   useEffect(() => {
+    if (userData?.role != "partner") return;
     const socket = getSocket();
-    // live event, no need to refetch count
-    // named handler, cleanup removes only this listener
-    const onNewBooking = () => {
-      setPendingCount((prev) => prev + 1);
-    };
-    socket.on("new-booking", onNewBooking);
+    const onUpdate = () => fetchCount();
+    socket.on("new-booking", onUpdate);
+    socket.on("cancel-booking", onUpdate);
     return () => {
-      // stop listening when navbar unmounts
-      socket.off("new-booking", onNewBooking);
+      socket.off("new-booking", onUpdate);
+      socket.off("cancel-booking", onUpdate);
     };
-  }, []);
+  }, [userData?._id, userData?.role]);
   return (
     <>
       <motion.div

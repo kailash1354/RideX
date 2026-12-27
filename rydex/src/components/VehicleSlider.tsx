@@ -1,6 +1,7 @@
 // side scrolling vehicle categories on home
 import { Bike, Bus, Car, CarTaxiFront, ChevronLeft, ChevronRight, Sparkles, Truck } from 'lucide-react';
 import React, { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { motion } from "motion/react"
 import { div } from 'motion/react-client';
 
@@ -15,6 +16,7 @@ const VEHICLE_CATEGORIES = [
 ];
 
 function VehicleSlider() {
+  const router = useRouter()
   // which card mouse is on, for dark hover look
   const [hovered, setHovered] = useState<number | null>(null)
   // points to scrollable strip for arrow clicks
@@ -61,20 +63,20 @@ function VehicleSlider() {
 
           {/* arrows hidden on small screens, swipe instead */}
           <div className='hidden sm:flex items-center gap-2'>
-            <motion.div
+            <motion.button aria-label="Scroll left"
               whileTap={{ scale: 0.88 }}
               onClick={() => scroll("left")}
               className="w-11 h-11 rounded-2xl border border-zinc-200 bg-white flex items-center justify-center hover:bg-zinc-900 hover:border-zinc-900 hover:text-white disabled:opacity-25 disabled:hover:bg-white disabled:hover:text-zinc-900 disabled:hover:border-zinc-200 transition-all text-zinc-700 shadow-sm"
             >
               <ChevronLeft size={18} strokeWidth={2.5} />
-            </motion.div>
-            <motion.div
+            </motion.button>
+            <motion.button aria-label="Scroll right"
               whileTap={{ scale: 0.88 }}
               onClick={() => scroll("right")}
               className="w-11 h-11 rounded-2xl border border-zinc-200 bg-white flex items-center justify-center hover:bg-zinc-900 hover:border-zinc-900 hover:text-white disabled:opacity-25 disabled:hover:bg-white disabled:hover:text-zinc-900 disabled:hover:border-zinc-200 transition-all text-zinc-700 shadow-sm"
             >
               <ChevronRight size={18} strokeWidth={2.5} />
-            </motion.div>
+            </motion.button>
           </div>
         </motion.div>
 
@@ -95,6 +97,7 @@ function VehicleSlider() {
                     initial={{ opacity: 0, y: 28 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 + i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                    onClick={() => router.push("/user/book")}
                     onHoverStart={() => setHovered(i)}
                     onHoverEnd={() => setHovered(null)}
                     whileHover={{ y: -8 }}

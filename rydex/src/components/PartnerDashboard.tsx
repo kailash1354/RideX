@@ -94,7 +94,7 @@ function PartnerDashboard() {
                 </div>
 
                 {/* progress line with step circles */}
-                <div className='bg-white rounded-3xl p-10 shadow-xl border overflow-x-auto'>
+                <div className='bg-white rounded-3xl p-5 sm:p-10 shadow-xl border overflow-x-auto'>
                     <div className='relative min-w-[800px]'>
 
                         <div className='absolute top-7 left-0 w-full h-[3px] bg-gray-200 rounded-full' />
@@ -116,7 +116,7 @@ function PartnerDashboard() {
                                         key={s.id}
                                         whileHover={!locked ? { scale: 1.1 } : {}}
                                         onClick={() => goToStep(s)}
-                                        className="flex flex-col items-center z-10 cursor-pointer"
+                                        className={`flex flex-col items-center z-10 ${locked ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
                                     >
                                         <div
                                             className={`w-14 h-14 rounded-full flex items-center justify-center border-2 transition-all
@@ -194,7 +194,7 @@ function PartnerDashboard() {
                             onAction={async ()=>{
                                 setRequestLoading(true)
                               try {
-                                await axios.get("/api/partner/video-kyc/request")
+                                await axios.post("/api/partner/video-kyc/request")
                               } catch (error) {
                               } finally {
                                 setRequestLoading(false)
@@ -225,6 +225,23 @@ function PartnerDashboard() {
 
                 
 
+{/* step 6, set pricing - clear button, not only the circle */}
+{activeStep==6 && (
+    <ActionCard
+     icon={<Clock size={20} />}
+        title="Set Your Pricing"
+        button="Set Pricing"
+        onclick={()=>setShowPricing(true)}
+    />
+)}
+{/* step 8 but vehicle not approved yet, never a blank dashboard */}
+{activeStep==8 && vehicleData && vehicleData.status!=="approved" && (
+    <StatusCard
+     icon={<Clock size={20} />}
+        title="Final Review Pending"
+        desc="Admin is reviewing your vehicle and pricing."
+    />
+)}
 {/* step 7, pricing under review or rejected */}
 {activeStep==7  && vehicleData?.status=="pending" && (
     <StatusCard
@@ -270,7 +287,7 @@ function PartnerDashboard() {
           {/* pricing modal, hidden until opened */}
           <PricingModal
           open={showPricing}
-          onClose={()=>setShowPricing(false)}
+          onClose={()=>{setShowPricing(false); handleGetPricing()}}
           data={vehicleData}
           />
 
