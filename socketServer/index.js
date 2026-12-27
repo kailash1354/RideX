@@ -8,8 +8,50 @@ dotenv.config()
 const port = process.env.PORT || 5000
 const mongodbUrl=process.env.MONGODB_URL
 import http from "http"
+import crypto from "crypto"
 import { Server } from "socket.io"
 import User from "./models/user.model.js"
+
+// shared secret with main app, same value on both servers
+// not set: old open way, so deploy is safe before env is added
+// set: only signed passes and secret /emit pings are allowed
+const socketSecret=process.env.SOCKET_SECRET || process.env.AUTH_SECRET || ""
+const emitSecret=process.env.SOCKET_SECRET || ""
+
+// small booking model, only fields join-ride check needs
+// same bookings collection main app writes to
+const Booking=mongoose.models.Booking || mongoose.model("Booking",
+  new mongoose.Schema({
+    user:{type:mongoose.Schema.Types.ObjectId},
+    driver:{type:mongoose.Schema.Types.ObjectId}
+  },{collection:"bookings"}))
+
+// compare two secrets without leaking how close a guess was
+const secretMatches=(given,want)=>{
+  if(typeof given!=="string" || !given || !want)return false
+  const a=Buffer.from(given), b=Buffer.from(want)
+  return a.length===b.length && crypto.timingSafeEqual(a,b)
+}
+
+// check signed pass from main app, return user id or null
+// pass shape: base64url(payload).base64url(sign)
+const userIdFromToken=(token)=>{
+  try {
+    if(typeof token!=="string")return null
+    const [payload,sign]=token.split(".")
+    if(!payload || !sign)return null
+    // sign must match our secret, fake pass fails here
+    const goodSign=crypto.createHmac("sha256",socketSecret)
+      .update(payload).digest("base64url")
+    if(!secretMatches(sign,goodSign))return null
+    const data=JSON.parse(Buffer.from(payload,"base64url").toString())
+    // pass ends in 1 hour, old pass is dead
+    if(!data.exp || data.exp<Date.now())return null
+    return isValidId(data.userId) ? data.userId : null
+  } catch {
+    return null
+  }
+}
 
 // only these events can be sent through /emit
 const allowedEvents=["new-booking","accept-booking","reject-booking","cancel-booking"]
@@ -49,6 +91,10 @@ app.get("/health",(req,res)=>res.json({ok:true}))
 
 // main app posts here to ping one user
 app.post("/emit",async (req,res)=>{
+// secret set: only main app can ping users, strangers get 401
+if(emitSecret && !secretMatches(req.get("x-socket-secret"),emitSecret)){
+    return res.status(401).json({success:false,message:"unauthorized"})
+}
 const {event,userId,data}=req.body || {}
 // need a valid user and a known event
 if(!userId || !event || !allowedEvents.includes(event) || !isValidId(userId)){
@@ -68,27 +114,54 @@ try {
 }
 })
 
+// check pass before connection opens
+// no secret set: let everyone in, old way
+io.use((socket,next)=>{
+  if(!socketSecret)return next()
+  const userId=userIdFromToken(socket.handshake.auth?.token)
+  // bad, fake or expired pass: no connection
+  if(!userId)return next(new Error("unauthorized"))
+  // server now knows the real user, claimed ids are ignored
+  socket.authedUserId=userId
+  socket.userId=userId
+  next()
+})
+
+// join own room and mark online in db
+const markOnline=async (socket,userId)=>{
+  // account switch on same socket: old user goes offline first
+  if(socket.userId && socket.userId!==userId){
+    socket.leave(`user-${socket.userId}`)
+    await User.findOneAndUpdate(
+      {_id:socket.userId,socketId:socket.id},
+      {socketId:null,isOnline:false})
+  }
+  socket.userId=userId
+  socket.join(`user-${userId}`)
+  await User.findByIdAndUpdate(userId,{
+    socketId:socket.id,
+    isOnline:true
+  })
+}
+
 // new client connected, listen to his events
 io.on("connection",(socket)=>{
+   // pass already proved who this is, go online right away
+   // no need to wait for identity event
+   if(socket.authedUserId){
+     markOnline(socket,socket.authedUserId)
+       .catch((e)=>console.log("identity error:",e.message))
+   }
 
    // on connect, save who this socket is
-   socket.on("identity",async (userId)=>{
+   socket.on("identity",async (claimedId)=>{
       try {
+        // secret mode: trust signed pass, ignore claimed id
+        // no secret: old way, trust claimed id
+        const userId=socket.authedUserId || claimedId
         // bad id, ignore it, do not crash
         if(!isValidId(userId))return
-        // account switch on same socket: old user goes offline first
-        if(socket.userId && socket.userId!==userId){
-          socket.leave(`user-${socket.userId}`)
-          await User.findOneAndUpdate(
-            {_id:socket.userId,socketId:socket.id},
-            {socketId:null,isOnline:false})
-        }
-        socket.userId=userId
-        socket.join(`user-${userId}`)
-        await User.findByIdAndUpdate(userId,{
-          socketId:socket.id,
-          isOnline:true
-        })
+        await markOnline(socket,userId)
       } catch (error) {
         console.log("identity error:",error.message)
       }
@@ -118,10 +191,20 @@ io.on("connection",(socket)=>{
    })
 
    // user and driver join the same room
-   socket.on("join-ride",(bookingId)=>{
+   socket.on("join-ride",async (bookingId)=>{
     try {
       if(!bookingId)return
-      console.log("join ride",bookingId)
+      // secret mode: only this ride's rider or driver can join
+      // stranger with a booking id gets nothing
+      if(socket.authedUserId){
+        if(!isValidId(bookingId))return
+        const booking=await Booking.findById(bookingId)
+          .select("user driver").lean()
+        const me=socket.authedUserId
+        if(!booking ||
+           (booking.user?.toString()!==me &&
+            booking.driver?.toString()!==me))return
+      }
       socket.join(`ride-${bookingId}`)
     } catch (error) {
       console.log("join-ride error:",error.message)
@@ -138,6 +221,8 @@ io.on("connection",(socket)=>{
     try {
       const {bookingId,latitude,longitude}=payload || {}
       if(!bookingId)return
+      // secret mode: only ride room members can send location
+      if(socket.authedUserId && !socket.rooms.has(`ride-${bookingId}`))return
       if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return
       io.to(`ride-${bookingId}`).emit("driver-location",{
           bookingId,
@@ -153,6 +238,8 @@ io.on("connection",(socket)=>{
    socket.on("chat-message",(data)=>{
     try {
       if(!data?.bookingId)return
+      // secret mode: only ride room members can send chat
+      if(socket.authedUserId && !socket.rooms.has(`ride-${data.bookingId}`))return
       io.to(`ride-${data.bookingId}`).emit("chat-message",data)
     } catch (error) {
       console.log("chat-message error:",error.message)

@@ -186,7 +186,14 @@ export async function POST(req: NextRequest) {
                 event: "new-booking",
                 userId: driverId,
                 data: withoutOtp(booking)
-            }, { timeout: 4000 })
+            }, {
+                timeout: 4000,
+                // prove this ping is from our app, not a stranger
+                // header only when secret is set, old way still works
+                headers: process.env.SOCKET_SECRET
+                    ? { "x-socket-secret": process.env.SOCKET_SECRET }
+                    : undefined
+            })
         } catch (e) {
             // ping failed, booking is still saved
             // driver will see it in pending requests

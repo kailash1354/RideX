@@ -48,6 +48,13 @@ export async function POST(req: NextRequest) {
                 { status: 403 }
             )
         }
+        // all three pieces must come from Razorpay handler
+        if (!razorpay_payment_id || !razorpay_signature || !razorpay_order_id) {
+            return NextResponse.json(
+                { success: false, message: "invalid payment data" },
+                { status: 400 }
+            )
+        }
         // order must be the one we made for this booking
         if (!booking.razorpayOrderId || razorpay_order_id !== booking.razorpayOrderId) {
             return NextResponse.json(
@@ -85,12 +92,33 @@ export async function POST(req: NextRequest) {
         // 10% for platform, rest for partner
         const adminCommission = booking.fare * 0.10
         const partnerAmount = booking.fare - adminCommission
-        booking.adminCommission = adminCommission
-        booking.partnerAmount = partnerAmount
-        // signature ok, ride is confirmed, paid once
-        booking.paymentStatus = "paid"
-        booking.bookingStatus = "confirmed"
-        await booking.save()
+        // signature ok, mark paid in one atomic step
+        // condition inside update, so double submit marks paid only once
+        const updated = await Booking.findOneAndUpdate(
+            { _id: booking._id, bookingStatus: "awaiting_payment", razorpayOrderId: razorpay_order_id },
+            {
+                paymentStatus: "paid",
+                bookingStatus: "confirmed",
+                razorpayPaymentId: razorpay_payment_id,
+                adminCommission,
+                partnerAmount
+            },
+            { new: true }
+        )
+        if (!updated) {
+            // someone else finished first, check if it was this payment
+            const fresh = await Booking.findById(booking._id)
+            if (fresh?.bookingStatus === "confirmed" && fresh.paymentStatus === "paid") {
+                return NextResponse.json(
+                    { success: true, adminCommission: fresh.adminCommission, partnerAmount: fresh.partnerAmount },
+                    { status: 200 }
+                )
+            }
+            return NextResponse.json(
+                { success: false, message: "invalid" },
+                { status: 400 }
+            )
+        }
         return NextResponse.json(
             { success: true, adminCommission, partnerAmount },
             { status: 200 }

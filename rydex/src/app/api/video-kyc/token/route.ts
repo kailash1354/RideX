@@ -23,7 +23,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "forbidden" }, { status: 403 });
     }
     const appId = Number(process.env.ZEGO_APP_ID || process.env.NEXT_PUBLIC_ZEGO_APP_ID);
-    const secret = process.env.ZEGO_SERVER_SECRET || process.env.NEXT_PUBLIC_ZEGO_SERVER_SECRET;
+    // secret is server only, never a NEXT_PUBLIC_ name
+    const secret = process.env.ZEGO_SERVER_SECRET;
     if (!appId || !secret) {
       return NextResponse.json({ message: "video kyc not configured" }, { status: 500 });
     }

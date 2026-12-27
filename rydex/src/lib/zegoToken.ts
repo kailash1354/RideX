@@ -4,6 +4,10 @@ import crypto from "crypto";
 // token04 = "04" + base64(expire + iv + encrypted json)
 // json holds app_id, user_id, nonce, ctime, expire, payload
 export function generateZegoToken(appId: number, userId: string, secret: string, seconds = 3600) {
+  // aes-256 key must be exactly 32 chars, fail clear not cryptic
+  if (!secret || secret.length !== 32) {
+    throw new Error("ZEGO_SERVER_SECRET must be 32 characters");
+  }
   const now = Math.floor(Date.now() / 1000);
   const expire = now + seconds;
   const body = JSON.stringify({

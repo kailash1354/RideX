@@ -17,6 +17,9 @@ role:"user" | "partner" | "admin"
 isEmailVerified?:boolean
 otp?:string,
 otpExpiresAt?:Date
+resetOtp?:string,
+resetOtpExpiry?:Date
+resetOtpAttempts?:number
 partnerOnBoardingSteps:number
 mobileNumber?:string
 partnerStatus:"pending" | "approved" | "rejected"
@@ -99,6 +102,22 @@ otp:{
 },
 otpExpiresAt:{
     type:Date
+},
+// password reset otp hash and its expiry time
+resetOtp:{
+    type:String,
+    // hidden by default, ask with +resetOtp
+    select:false
+},
+resetOtpExpiry:{
+    type:Date,
+    select:false
+},
+// wrong reset tries, too many clears the otp
+resetOtpAttempts:{
+    type:Number,
+    default:0,
+    select:false
 },
 // driver socket id, to send ride requests
 socketId:{

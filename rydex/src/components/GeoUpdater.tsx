@@ -1,6 +1,6 @@
 'use client'
 // sends live location, shows nothing
-import { getSocket } from '@/lib/socket';
+import { getSocket, wakeSocketServer } from '@/lib/socket';
 import React, { useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { RootState } from '@/redux/store'
@@ -13,11 +13,16 @@ function GeoUpdater({userId:propUserId}:{userId?:string}) {
 
     const socketRef=useRef<any>(null)
 
+    // app just loaded: wake the sleeping socket server once
+    // runs even before login, so first booking is not slow
+    useEffect(()=>{ wakeSocketServer() },[])
+
     // start watching location once user id is ready
     useEffect(()=>{
     if(!userId)return;
 
     // connect socket and tell server who this is
+    // with secret set, server trusts the signed pass, not this id
     socketRef.current=getSocket()
     const socket=socketRef.current
     const sendIdentity=()=>socket.emit("identity",userId)

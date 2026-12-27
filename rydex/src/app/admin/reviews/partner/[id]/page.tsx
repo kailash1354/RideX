@@ -141,9 +141,9 @@ try {
                     {/* admin checks documents here */}
                     <AnimatedCard title="Documents" icon={<FileText size={18} />}>
                         <div className='grid grid-cols-1 sm:grid-cols-3 gap-6'>
-                            <DocPreview label={"Aadhaar"} url={partnerDocs?.aadharUrl} />
-                            <DocPreview label={"Registration Certificate"} url={partnerDocs?.rcUrl} />
-                            <DocPreview label={"Driving License"} url={partnerDocs?.licenseUrl} />
+                            <DocPreview label={"Aadhaar"} url={partnerDocs?.aadharUrl} docId={partnerDocs?._id} field="aadhar" />
+                            <DocPreview label={"Registration Certificate"} url={partnerDocs?.rcUrl} docId={partnerDocs?._id} field="rc" />
+                            <DocPreview label={"Driving License"} url={partnerDocs?.licenseUrl} docId={partnerDocs?._id} field="license" />
                         </div>
                     </AnimatedCard>
                 </div>

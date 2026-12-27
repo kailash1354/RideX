@@ -1,6 +1,6 @@
 // partner uploads aadhar, license and rc here
 import { auth } from "@/auth";
-import uploadOnCloudinary from "@/lib/cloudinary";
+import { uploadPrivateDoc } from "@/lib/cloudinary";
 import connectDb from "@/lib/db";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
@@ -61,33 +61,24 @@ export async function POST(req:NextRequest) {
             status:"pending"
         }
 
-        // docs go to cloudinary, only url saved in db
-        if(aadhar){
-            const url=await uploadOnCloudinary(aadhar)
-            if(!url){
-                return Response.json({ message: "aadhar upload failed" }
+        // docs are private on cloudinary, save url + public id in db
+        // public id is later used to make a short signed url
+        const docFiles:[string,Blob,string][]=[
+            ["aadhar",aadhar,"aadhar"],
+            ["license",license,"license"],
+            ["rc",rc,"rc"]
+        ]
+        for(const [name,file,prefix] of docFiles){
+            const uploaded=await uploadPrivateDoc(file)
+            if(!uploaded){
+                return Response.json({ message: `${name} upload failed` }
                 , { status: 500 }
             )
             }
-            updatePayload.aadharUrl=url
-        }
-         if(license){
-            const url=await uploadOnCloudinary(license)
-            if(!url){
-                return Response.json({ message: "license upload failed" }
-                , { status: 500 }
-            )
-            }
-            updatePayload.licenseUrl=url
-        }
-         if(rc){
-            const url=await uploadOnCloudinary(rc)
-            if(!url){
-                return Response.json({ message: "rc upload failed" }
-                , { status: 500 }
-            )
-            }
-            updatePayload.rcUrl=url
+            updatePayload[`${prefix}Url`]=uploaded.url
+            updatePayload[`${prefix}PublicId`]=uploaded.publicId
+            updatePayload[`${prefix}ResourceType`]=uploaded.resourceType
+            updatePayload[`${prefix}Format`]=uploaded.format
         }
 
   // upsert urls, re-upload replaces old

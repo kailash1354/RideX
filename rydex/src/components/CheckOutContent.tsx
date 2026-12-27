@@ -6,7 +6,7 @@ import { ArrowRight, Banknote, Bike, Car, CheckCircle, Clock, CreditCard, Indian
 import { useRouter, useSearchParams } from 'next/navigation';
 import { div } from 'motion/react-client';
 import axios from 'axios';
-import Razorpay from 'razorpay';
+// Razorpay checkout comes from script tag below, not the server package
 import { getSocket } from '@/lib/socket';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 // icon and name for each vehicle type
@@ -152,6 +152,8 @@ function CheckOutContent() {
   const handleConfirmPayment = async () => {
     // no booking yet, nothing to pay; ignore extra taps while paying
     if (!booking || !paymentMethod || loading) return;
+    // clear old error, fresh try starts clean
+    setError("")
     setLoading(true)
     try {
 
@@ -169,12 +171,24 @@ function CheckOutContent() {
           bookingId: booking._id
         })
 
-
-
+        // money already taken earlier, verify was lost, go to ride
+        if (data.alreadyPaid) {
+          setLoading(false)
+          setStatus("confirmed")
+          window.location.href = `/user/ride/${booking._id}`
+          return
+        }
+        // key from backend, same key that made the order
+        const razorpayKey = data.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID
+        if (!razorpayKey || !data.orderId) {
+          setError("Payment is not configured. Please try cash or contact support.")
+          setLoading(false)
+          return
+        }
 
         // razorpay popup settings, amount from backend
         const paymentObject = new (window as any).Razorpay({
-          key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+          key: razorpayKey,
           amount: data.amount,
           currency: "INR",
           name: "RideX",
@@ -191,6 +205,7 @@ function CheckOutContent() {
 
               // payment verified, go to live ride
               if (data.success) {
+                setError("")
                 setStatus("confirmed")
                 window.location.href = `/user/ride/${booking._id}`
               } else {
@@ -209,6 +224,12 @@ function CheckOutContent() {
             }
           }
 
+        })
+
+        // payment failed inside popup, show reason
+        // popup stays open for retry, ondismiss unlocks the button
+        paymentObject.on("payment.failed", function (response: any) {
+          setError(response?.error?.description || "Payment failed. Please try again.")
         })
 
         // open the razorpay popup now

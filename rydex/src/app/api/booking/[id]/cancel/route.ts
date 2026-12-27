@@ -54,7 +54,14 @@ export async function POST(
                 event: "cancel-booking",
                 userId: booking.driver,
                 data: {bookingId: booking._id, status: "cancelled"}
-            }, { timeout: 4000 })
+            }, {
+                timeout: 4000,
+                // prove this ping is from our app, not a stranger
+                // header only when secret is set, old way still works
+                headers: process.env.SOCKET_SECRET
+                    ? { "x-socket-secret": process.env.SOCKET_SECRET }
+                    : undefined
+            })
         } catch (e) {}
         return NextResponse.json({ success: true }, { status: 200 })
     } catch (error) {

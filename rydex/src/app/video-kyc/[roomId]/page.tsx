@@ -26,6 +26,7 @@ function page() {
  // room id from url, both join same room
  const {roomId}=useParams()
  const [loading,setLoading]=useState(false)
+ const [callError,setCallError]=useState("")
  const [reason,setReason]=useState("")
  const [aLoading,setALoading]=useState(false)
  const [rLoading,setRLoading]=useState(false)
@@ -61,6 +62,8 @@ function page() {
           previewRef.current.srcObject = localstream
         }
       } catch (error) {
+        // camera/mic blocked, say it, join will fail without them
+        if (!cancelled) setCallError("Camera or mic is blocked. Allow both in browser, then refresh.")
       }
     }
     init()
@@ -120,8 +123,10 @@ try {
   // make Zego token, join 1-on-1 room by roomId
   const startCall = async () => {
     if (!containerRef.current || !roomId || !userData?._id) {
+      setCallError("Still loading your profile. Wait a second and try again.")
       return null
     }
+    setCallError("")
     setLoading(true)
 
     // name shown in call - Admin or partner name
@@ -155,8 +160,10 @@ try {
       // hide preview, show call screen
       setJoined(true)
       setLoading(false)
-    } catch (error) {
+    } catch (error:any) {
+      // token or join failed, show why, stay on preview to retry
       setLoading(false)
+      setCallError(error?.response?.data?.message || "Could not join the call. Please try again.")
     }
   }
   return (
@@ -244,6 +251,7 @@ Secure Video KYC
   >{isMicOn?<Mic/>:<MicOff/>}</button>
 </div>
 
+{callError && <p className='text-red-400 text-sm'>{callError}</p>}
 <button
    // tap to join zego room
    onClick={startCall}

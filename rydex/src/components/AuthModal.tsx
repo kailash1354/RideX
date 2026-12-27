@@ -12,8 +12,8 @@ type propType = {
   open: boolean;
   onClose: () => void;
 };
-// popup shows one of these three screens
-type stepType = "login" | "signup" | "otp";
+// popup shows one of these screens
+type stepType = "login" | "signup" | "otp" | "forgot" | "reset";
 function AuthModal({ open, onClose }: propType) {
   // current screen inside popup, starts at login
   const [step, setStep] = useState<stepType>("login");
@@ -24,6 +24,10 @@ function AuthModal({ open, onClose }: propType) {
   const [loading, setLoading] = useState(false);
   // error message from server, shown in red
   const [err, setErr] = useState("");
+  // success message, shown in green
+  const [msg, setMsg] = useState("");
+  // new password on reset screen
+  const [newPassword, setNewPassword] = useState("");
   // one entry per otp box
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
 
@@ -89,6 +93,7 @@ function AuthModal({ open, onClose }: propType) {
     if (!password) { setErr("please enter your password"); return; }
     setLoading(true);
     setErr("");
+    setMsg("");
     try {
       // nextauth checks email and password
       const res = await signIn("credentials", {
@@ -140,6 +145,60 @@ function AuthModal({ open, onClose }: propType) {
       setErr(error.response?.data?.message ?? "could not resend otp")
     } finally { setLoading(false) }
   }
+  // forgot password: ask server to email a reset otp
+  const handleForgotPassword = async () => {
+    if (!isEmailValid) { setErr("please enter a valid email"); return; }
+    setLoading(true); setErr(""); setMsg("");
+    try {
+      await axios.post("/api/auth/forgot-password", {
+        email: email.trim().toLowerCase(),
+      });
+      // server reply is same for every email, go to otp screen
+      setOtp(["", "", "", "", "", ""]);
+      setNewPassword("");
+      setMsg("if this email is registered, an otp has been sent. check inbox and spam folder");
+      setStep("reset");
+    } catch (error: any) {
+      setErr(error.response?.data?.message ?? "something went wrong, please try again");
+    } finally { setLoading(false); }
+  };
+
+  // reset password with otp and new password
+  const handleResetPassword = async () => {
+    if (otp.join("").length !== 6) { setErr("please enter the full 6 digit otp"); return; }
+    if (newPassword.length < 6) { setErr("password must be at least 6 characters"); return; }
+    setLoading(true); setErr("");
+    try {
+      await axios.post("/api/auth/reset-password", {
+        email: email.trim().toLowerCase(),
+        otp: otp.join(""),
+        password: newPassword,
+      });
+      // done, clear fields and go back to login
+      setOtp(["", "", "", "", "", ""]);
+      setNewPassword("");
+      setPassword("");
+      setMsg("password reset done, login with your new password");
+      setStep("login");
+    } catch (error: any) {
+      setErr(error.response?.data?.message ?? "something went wrong, please try again");
+    } finally { setLoading(false); }
+  };
+
+  // resend reset otp: same forgot call, server keeps 1 minute gap
+  const handleResendResetOtp = async () => {
+    if (loading) return;
+    setLoading(true); setErr("");
+    try {
+      await axios.post("/api/auth/forgot-password", {
+        email: email.trim().toLowerCase(),
+      });
+      setMsg("if this email is registered, an otp has been sent. check inbox and spam folder");
+    } catch (error: any) {
+      setErr(error.response?.data?.message ?? "could not resend otp");
+    } finally { setLoading(false); }
+  };
+
   // type one digit, focus moves to next box
   const handleChangeOtp = (index: number, value: string) => {
     // pasted full code fills all boxes at once
@@ -250,6 +309,7 @@ function AuthModal({ open, onClose }: propType) {
                           />
                         </div>
 
+                        {msg && <p className="text-green-600 text-sm">{msg}</p>}
                         {err && <p className="text-red-500 ">*{err}</p>}
 
                         <button
@@ -266,6 +326,15 @@ function AuthModal({ open, onClose }: propType) {
                               className="animate-spin"
                             />
                           )}
+                        </button>
+                      </div>
+                      {/* forgot password link */}
+                      <div className="mt-3 text-right">
+                        <button
+                          onClick={() => { setErr(""); setMsg(""); setStep("forgot"); }}
+                          className="text-sm text-gray-500 hover:text-black font-medium hover:underline"
+                        >
+                          Forgot password?
                         </button>
                       </div>
                       <p className="mt-6 text-center text-sm text-gray-500">
@@ -398,6 +467,114 @@ function AuthModal({ open, onClose }: propType) {
                       <div className="mt-4 flex items-center justify-between text-sm">
                         <button onClick={()=>{setErr("");setStep("signup")}} className="text-gray-500 hover:text-black font-medium">Back</button>
                         <button disabled={loading} onClick={handleResendOtp} className="text-black font-semibold hover:underline disabled:opacity-50">Resend OTP</button>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* forgot password email form */}
+                  {step == "forgot" && (
+                    <motion.div
+                      key="forgot"
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                    >
+                      <h1 className="text-xl font-semibold">Forgot Password</h1>
+                      <p className="mt-1 text-sm text-gray-500">Enter your email, we will send an OTP to reset your password.</p>
+                      <div className="mt-5 space-y-4">
+                        <div className="flex items-center gap-3 border border-black/20 rounded-xl px-4 py-3">
+                          <Mail size={18} className="text-gray-500" />
+                          <input
+                            type="email"
+                            placeholder="Email"
+                            className="w-full bg-transparent outline-none text-sm"
+                            onChange={(e) => setEmail(e.target.value)}
+                            value={email}
+                          />
+                        </div>
+
+                        {err && <p className="text-red-500 ">*{err}</p>}
+
+                        <button
+                          className="w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition flex justify-center items-center disabled:opacity-50"
+                          disabled={loading}
+                          onClick={handleForgotPassword}
+                        >
+                          {!loading ? (
+                            "Send OTP"
+                          ) : (
+                            <CircleDashed
+                              size={18}
+                              color="white"
+                              className="animate-spin"
+                            />
+                          )}
+                        </button>
+                      </div>
+                      <div className="mt-4 text-sm">
+                        <button onClick={() => { setErr(""); setStep("login"); }} className="text-gray-500 hover:text-black font-medium">Back to Login</button>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* reset password otp and new password form */}
+                  {step == "reset" && (
+                    <motion.div
+                      key="reset"
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                    >
+                      <h2 className="text-xl font-semibold">Reset Password</h2>
+                      {msg && <p className="mt-1 text-sm text-green-600">{msg}</p>}
+
+                      <div className="mt-6 flex justify-between gap-2">
+                        {/* six single digit boxes, same as verify screen */}
+                        {otp.map((digit, i) => (
+                          <input
+                            key={i}
+                            id={`otp-${i}`}
+                            value={digit}
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            className="w-10 h-12 sm:w-12
+                            text-center text-lg font-semibold
+                            rounded-xl bg-white
+                            border border-black/20
+                            outline-none"
+                            onChange={(e) => handleChangeOtp(i, e.target.value)}
+                          />
+                        ))}
+                      </div>
+
+                      <div className="mt-4 flex items-center gap-3 border border-black/20 rounded-xl px-4 py-3">
+                        <Lock size={18} className="text-gray-500" />
+                        <input
+                          type="password"
+                          placeholder="New Password"
+                          className="w-full bg-transparent outline-none text-sm"
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          value={newPassword}
+                        />
+                      </div>
+
+                      {err && <p className="text-red-500 ">*{err}</p>}
+                      <button
+                        disabled={loading}
+                        className="mt-6 w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 disabled:opacity-50 flex justify-center items-center transition"
+                        onClick={handleResetPassword}
+                      >
+                        {!loading ? (
+                          "Reset Password"
+                        ) : (
+                          <CircleDashed
+                            size={18}
+                            color="white"
+                            className="animate-spin"
+                          />
+                        )}
+                      </button>
+                      <div className="mt-4 flex items-center justify-between text-sm">
+                        <button onClick={() => { setErr(""); setMsg(""); setStep("forgot"); }} className="text-gray-500 hover:text-black font-medium">Back</button>
+                        <button disabled={loading} onClick={handleResendResetOtp} className="text-black font-semibold hover:underline disabled:opacity-50">Resend OTP</button>
                       </div>
                     </motion.div>
                   )}

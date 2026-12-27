@@ -48,7 +48,14 @@ export async function POST(
                 event: "reject-booking",
                 userId: booking.user,
                 data: {bookingId: booking._id, status: booking.bookingStatus}
-            }, { timeout: 4000 })
+            }, {
+                timeout: 4000,
+                // prove this ping is from our app, not a stranger
+                // header only when secret is set, old way still works
+                headers: process.env.SOCKET_SECRET
+                    ? { "x-socket-secret": process.env.SOCKET_SECRET }
+                    : undefined
+            })
         } catch (e) {
             // ping failed, reject is still saved
         }
