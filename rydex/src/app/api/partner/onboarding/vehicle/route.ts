@@ -93,7 +93,6 @@ export async function POST(req: Request) {
         return Response.json(vehicle, { status: 201 })
 
     } catch (error) {
-        console.log(error)
         return Response.json({ message: `vehicle error ${error}` },
             { status: 500 })
     }

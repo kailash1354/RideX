@@ -35,7 +35,6 @@ function Kpi({label,value,icon,variant}:any) {
 
     // pick colors for this variant
     const cfg=KPI_CONFIG[variant]
-    console.log(cfg)
   return (
     <motion.div 
       whileHover={{ y: -5 }}

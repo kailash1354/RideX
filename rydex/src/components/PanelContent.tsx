@@ -28,7 +28,6 @@ const getVehicleIcon = (vehicleType?: string) => {
 // all ride data comes from parent, nothing fetched here
 function PanelContent({ isActive, displayDistance, displayEta, cfg, status, booking, paymentStatus, canChat, chatOpen, onChatToggle, currentRole }: any) {
 
-    console.log(booking)
 
 
     return (

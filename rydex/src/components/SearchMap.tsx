@@ -100,7 +100,6 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
       const [lon, lat] = data.features[0].geometry.coordinates
       return [lat, lon];
     } catch (error) {
-      console.log(error)
       return null
     }
   }
@@ -128,7 +127,6 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
   const loadRoute = async (p: [number, number], d: [number, number]) => {
     try {
       const { data } = await axios.get(`https://router.project-osrm.org/route/v1/driving/${p[1]},${p[0]};${d[1]},${d[0]}?overview=full&geometries=geojson`)
-      console.log(data)
       if (!data.routes.length) return;
       // flip each route point to lat,lon for leaflet
       setRoute(data.routes[0].geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
@@ -138,7 +136,6 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
       // parent needs km for fare calculation
       onDistance(distKm)
     } catch (error) {
-      console.log(error)
     }
   }
 
@@ -171,7 +168,6 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
     if (pickUp && drop) {
       (async () => {
         const a = await geoCoding(pickUp)
-        console.log(a)
         const b = await geoCoding(drop)
         // address not found, keep loading screen
         if (!a || !b) {

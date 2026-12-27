@@ -44,7 +44,6 @@ function page() {
       router.push("/partner/onboarding/bank")
     } catch (error:any) {
       setError(error?.response?.data?.message ?? "something went wrong")
-      console.log(error)
       setLoading(false)
     }
   }

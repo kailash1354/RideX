@@ -38,7 +38,6 @@ function page() {
             setPartnerBank(data.bank)
             setLoading(false)
         } catch (error) {
-            console.log(error)
             setLoading(false)
         }
     }
@@ -63,11 +62,9 @@ function page() {
         setApproveLoading(true)
 try {
     const {data}=await axios.get(`/api/admin/reviews/partner/${id}/approve`)
-    console.log(data)
     setApproveLoading(false)
     router.push("/")
 } catch (error) {
-    console.log(error)
      setApproveLoading(false)
 }
     }
@@ -78,11 +75,9 @@ try {
     const {data}=await axios.post(`/api/admin/reviews/partner/${id}/reject`,{
         rejectionReason
     })
-    console.log(data)
     setRejectLoading(false)
      router.push("/")
 } catch (error) {
-    console.log(error)
     setRejectLoading(false)
 }
     }

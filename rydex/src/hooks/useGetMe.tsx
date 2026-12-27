@@ -20,7 +20,6 @@ const getMe=async ()=>{
     // save it, now the app can use it
     dispatch(setUserData(data))
     } catch (error) {
-        console.log(error)
     }
  
 }

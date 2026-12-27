@@ -21,8 +21,8 @@ const geistMono = Geist_Mono({
 
 // browser tab title and description
 export const metadata: Metadata = {
-  title: "RYDEX - Smart Vehicle Booking Platform",
-  description: "RYDEX ek modern multi-vendor vehicle booking platform hai jahan users aasaani se cars, bikes aur commercial vehicles book kar sakte hain. Secure login, verified owners aur transparent pricing ke saath RYDEX mobility ko simple aur reliable banata hai.",
+  title: "RideX - Smart Vehicle Booking Platform",
+  description: "RideX is a modern multi-vendor vehicle booking platform where users can easily book cars, bikes and commercial vehicles, with secure login, verified owners and transparent pricing.",
 };
 
 export default function RootLayout({

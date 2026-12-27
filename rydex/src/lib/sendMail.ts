@@ -12,7 +12,7 @@ const transporter=nodemailer.createTransport({
 // caller gives to, subject and html body
 export const sendMail=async (to:string,subject:string,html:string)=>{
 await transporter.sendMail({
-    from:`"RYDEX" <${process.env.EMAIL}>`,
+    from:`"RideX" <${process.env.EMAIL}>`,
     to,
     subject,
     html

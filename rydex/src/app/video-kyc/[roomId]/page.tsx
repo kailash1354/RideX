@@ -45,7 +45,6 @@ function page() {
           previewRef.current.srcObject = localstream
         }
       } catch (error) {
-        console.log(error)
       }
 
 
@@ -76,11 +75,9 @@ const handleApprove=async ()=>{
   setALoading(true)
 try {
   const {data}=await axios.post("/api/admin/video-kyc/complete",{roomId,action:"approved"})
-  console.log(data)
   setALoading(false)
     router.push("/")
 } catch (error:any) {
-  console.log(error.response.data.message ?? error)
   setALoading(false)
 }
 }
@@ -89,11 +86,9 @@ const handleReject=async ()=>{
   setRLoading(true)
 try {
   const {data}=await axios.post("/api/admin/video-kyc/complete",{roomId,action:"rejected",reason})
-  console.log(data)
   setRLoading(false)
   router.push("/")
 } catch (error:any) {
-  console.log(error.response.data.message ?? error)
    setRLoading(false)
 }
 }
@@ -135,7 +130,6 @@ try {
       setJoined(true)
       setLoading(false)
     } catch (error) {
-      console.log(error)
     }
   }
   return (

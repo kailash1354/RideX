@@ -47,12 +47,10 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                 text,
                 bookingId
             })
-            console.log(data)
             // then push it live to other side
             socket.emit("chat-message",data)
           
         } catch (error) {
-            console.log(error)
         }
     }
     // load old messages when chat opens
@@ -62,12 +60,10 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
             const { data } = await axios.post("/api/chat/get-all", {
                 bookingId
             })
-            console.log(data)
             setMessages(data)
             // keep one message for AI context
             setLastMessage(data[0])
         } catch (error:any) {
-            console.log(error.response.data.message)
         }
     }
 
@@ -109,7 +105,6 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
          setSuggestions(jsonData.suggestions)
             setAiLoading(false)
         } catch (error) {
-            console.log(error)
             setAiLoading(false)
         }
     }

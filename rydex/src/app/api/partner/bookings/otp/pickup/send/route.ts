@@ -27,7 +27,7 @@ export async function POST(req:NextRequest) {
 
         // mail otp to user, not partner
         if(booking.user.email){
-            await sendMail(booking.user.email,"Your Pickup OTP - RYDEX", 
+            await sendMail(booking.user.email,"Your Pickup OTP - RideX", 
                 `
         <div style="font-family:sans-serif;padding:20px">
           <h2>Ride OTP</h2>
@@ -42,7 +42,7 @@ export async function POST(req:NextRequest) {
 
           <br/>
 
-          <b>RYDEX</b>
+          <b>RideX</b>
         </div>
         `)
         }

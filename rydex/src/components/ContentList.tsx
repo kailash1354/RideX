@@ -8,7 +8,6 @@ import axios from 'axios'
 function ContentList({ data, type }: any) {
     // type decides partner, vehicle or kyc queue
     const router = useRouter()
-    console.log(data)
 // start video kyc, then reload list
 const handleStartVideoKyc=async (id:any)=>{
     try {
@@ -16,7 +15,6 @@ const handleStartVideoKyc=async (id:any)=>{
         const result=await axios.get(`/api/admin/video-kyc/start/${id}`)
         window.location.reload()
     } catch (error) {
-        console.log(error)
     }
 }
 

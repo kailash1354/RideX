@@ -65,7 +65,6 @@ RECENT_MESSAGE: ${lastMessage}`
        
     } catch (error) {
         // Gemini failed, no fallback, just error
-        console.log(error)
           return NextResponse.json(
             {message:`get ai suggestions  error ${error}`},
             {status:500}

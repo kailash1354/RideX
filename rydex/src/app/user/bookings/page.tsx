@@ -61,12 +61,10 @@ function page() {
             try {
                 // my bookings from backend
                 const { data } = await axios.get("/api/user/bookings")
-                console.log(data)
                 setBookings(data)
                 setLoading(false)
               // load failed, stop spinner
             } catch (error: any) {
-                console.log(error.response.data.message)
                 setLoading(false)
             }
         }

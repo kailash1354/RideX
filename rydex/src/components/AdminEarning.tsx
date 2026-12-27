@@ -23,7 +23,6 @@ function AdminEarning() {
                 const last7DaysData: Earning[] = data.slice(-7) // last 7 days only
                 setEarningData(last7DaysData)
             } catch (error) {
-                console.log(error)
             }
         }
         fetchEarning()

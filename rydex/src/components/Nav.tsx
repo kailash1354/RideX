@@ -33,6 +33,9 @@ function Nav() {
     await signOut({ redirect: false });
     dispatch(setUserData(null));
     setProfileOpen(false);
+    // reload home so role page switches to public
+    router.push("/");
+    router.refresh();
   };
 
   // pending request count for the badge
@@ -42,10 +45,8 @@ function Nav() {
       const { data } = await axios.get(
         "/api/partner/bookings/pending-requests-count",
       );
-      console.log(data);
       setPendingCount(data);
     } catch (error) {
-      console.log(error);
     }
   };
 
@@ -58,7 +59,6 @@ function Nav() {
   // new booking comes, badge goes up
   useEffect(() => {
     const socket = getSocket();
-    console.log(socket);
     // live event, no need to refetch count
     socket.on("new-booking", (data) => {
       setPendingCount((prev) => prev + 1);
@@ -152,7 +152,7 @@ function Nav() {
                             {userData.role}
                           </p>
                           {/* normal users see own bookings */}
-                          {userData.role != "partner" && (
+                          {userData.role == "user" && (
                             <div
                               className="w-full flex items-center gap-3 pl-3 pb-3 pt-3 hover:bg-gray-100 rounded-xl"
                               onClick={() => router.push("/user/bookings")}
@@ -163,7 +163,7 @@ function Nav() {
                           )}
 
                           {/* not partner yet, show join option */}
-                          {userData.role != "partner" && (
+                          {userData.role == "user" && (
                             <div
                               className="w-full flex items-center gap-3 py-3 hover:bg-gray-100 rounded-xl"
                               onClick={() =>
@@ -183,6 +183,15 @@ function Nav() {
                                 </div>
                               </div>
                               Become a Partner
+                              <ChevronRight size={16} className="ml-auto" />
+                            </div>
+                          )}
+{userData.role == "admin" && (
+                            <div
+                              className="w-full flex items-center gap-3 py-3 hover:bg-gray-100 rounded-xl"
+                              onClick={() => { setProfileOpen(false); router.push("/"); router.refresh(); }}
+                            >
+                              Admin Dashboard
                               <ChevronRight size={16} className="ml-auto" />
                             </div>
                           )}
@@ -250,7 +259,7 @@ function Nav() {
                   {userData.role}
                 </p>
 
-                {userData.role != "partner" && (
+                {userData.role == "user" && (
                   <div
                     className="w-full flex items-center gap-3 pt-3 pb-3 pl-3 py-0 hover:bg-gray-100 rounded-xl"
                     onClick={() => router.push("/user/bookings")}
@@ -259,7 +268,7 @@ function Nav() {
                     <ChevronRight size={16} className="ml-auto" />
                   </div>
                 )}
-                {userData.role != "partner" && (
+                {userData.role == "user" && (
                   <div
                     className="w-full flex items-center gap-3 py-3 hover:bg-gray-100 rounded-xl"
                     onClick={() => router.push("/partner/onboarding/vehicle")}
@@ -308,6 +317,15 @@ function Nav() {
                   </div>
                 )}
 
+{userData.role == "admin" && (
+                  <div
+                    className="w-full flex items-center gap-3 py-3 hover:bg-gray-100 rounded-xl"
+                    onClick={() => { setProfileOpen(false); router.push("/"); router.refresh(); }}
+                  >
+                    Admin Dashboard
+                    <ChevronRight size={16} className="ml-auto" />
+                  </div>
+                )}
                 <button
                   className="w-full flex items-center gap-3 py-3 hover:bg-gray-100 rounded-xl mt-2"
                   onClick={handleLogOut}

@@ -58,7 +58,6 @@ function page() {
         setVehicleNumber(data.number);
         setVehicleModel(data.vehicleModel);
       } catch (error: any) {
-        console.log(error);
       }
     };
     handleGetVehicle();

@@ -57,10 +57,8 @@ function PartnerDashboard() {
         try {
             // get saved pricing from backend
             const {data}=await axios.get("/api/partner/onboarding/pricing")
-            console.log(data)
             setVehicleData(data)
         } catch (error) {
-            console.log(error)
         }
     }
     // load pricing once on open

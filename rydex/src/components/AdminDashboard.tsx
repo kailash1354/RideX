@@ -37,7 +37,6 @@ function AdminDashboard() {
       setPartnerReviews(data.pendingPartnersReviews)
       setVehicleReviews(data.pendingVehicles)
     } catch (error) {
-      console.log(error)
     }
   }
   // video KYC list comes from its own API
@@ -47,7 +46,6 @@ function AdminDashboard() {
       const { data } = await axios.get("/api/admin/video-kyc/pending")
       setPendingkyc(data)
     } catch (error) {
-      console.log(error)
     }
   }
 

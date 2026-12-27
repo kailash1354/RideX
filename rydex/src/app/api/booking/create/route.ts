@@ -57,7 +57,6 @@ export async function POST(req: NextRequest) {
                 $in: ["requested", "awaiting_payment", "confirmed", "started"]
             }
         })
-        console.log(existing)
 
         // already busy, send old booking back
         if (existing) {

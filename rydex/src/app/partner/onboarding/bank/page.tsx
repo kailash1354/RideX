@@ -40,13 +40,11 @@ const canSubmit=isNameValid && isAccountValid && isIfscValid && isMobileValid
             const {data}=await axios.post("/api/partner/onboarding/bank",{
                 accountHolder,accountNumber,ifsc:sanitizedIfsc,upi,mobileNumber
             })
-            console.log(data)
             setLoading(false)
            // full reload home, so fresh status loads
            window.location.href="/"
         } catch (error:any) {
             setError(error?.response?.data?.message || "something went wrong")
-            console.log(error)
             setLoading(false)
         }
     }
@@ -56,7 +54,6 @@ useEffect(()=>{
      const handleGetBank=async ()=>{
         try {
             const {data}=await axios.get("/api/partner/onboarding/bank")
-            console.log(data)
            // fill form with saved values
            setAccountHolder(data.partnerBank.accountHolder)
            setAccountNumber(data.partnerBank.accountNumber)
@@ -65,7 +62,6 @@ useEffect(()=>{
            setupi(data.partnerBank.upi)
            
         } catch (error:any) {
-            console.log(error)
         }
     }
     handleGetBank()

@@ -45,7 +45,6 @@ function page() {
                 const result = await axios.get(`/api/admin/reviews/vehicle/${id}`)
                 setData(result.data)
             } catch (error: any) {
-                console.log(error.response.data.message ?? error)
             }
         }
         load()
@@ -66,11 +65,9 @@ function page() {
         setApproveLoading(true)
 try {
     const {data}=await axios.get(`/api/admin/reviews/vehicle/${id}/approve`)
-    console.log(data)
     setApproveLoading(false)
     router.push("/")
 } catch (error) {
-    console.log(error)
      setApproveLoading(false)
 }
     }
@@ -81,11 +78,9 @@ try {
     const {data}=await axios.post(`/api/admin/reviews/vehicle/${id}/reject`,{
        reason:rejectionReason
     })
-    console.log(data)
     setRejectLoading(false)
      router.push("/")
 } catch (error) {
-    console.log(error)
     setRejectLoading(false)
 }
     }

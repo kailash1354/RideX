@@ -49,7 +49,6 @@ function CheckOutContent() {
   const handleRequestBooking = async () => {
     setLoading(true)
     try {
-      console.log(dropLat)
       // send the ride request to backend
       const { data } = await axios.post("/api/booking/create", {
 
@@ -76,7 +75,6 @@ function CheckOutContent() {
       // request failed, stop the spinner
     } catch (error: any) {
       setLoading(false)
-      console.log(error.response.data.message)
     }
   }
 
@@ -151,7 +149,7 @@ function CheckOutContent() {
           key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
           amount: data.amount,
           currency: "INR",
-          name: "RYDEX",
+          name: "RideX",
           description: "Ride Payment",
           order_id: data.orderId,
           // verify with backend after payment
@@ -188,7 +186,6 @@ function CheckOutContent() {
       }
       // something failed, unlock the button
     } catch (error) {
-      console.log(error)
       setLoading(false)
     }
 
@@ -204,7 +201,6 @@ function CheckOutContent() {
       // restore that booking status on screen
       setStatus(data.booking.bookingStatus || data.booking)
     } catch (error) {
-      console.log(error)
     }
   }
 
@@ -214,7 +210,6 @@ function CheckOutContent() {
       const { data } = await axios.get(`/api/booking/${booking._id}/cancel`)
      setStatus("idle")
     } catch (error) {
-      console.log(error)
     }
   }
 

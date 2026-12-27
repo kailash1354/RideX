@@ -90,11 +90,9 @@ function page() {
     const handleSendPickUpOtp = async () => {
         try {
             const { data } = await axios.post("/api/partner/bookings/otp/pickup/send", { bookingId: booking?._id })
-            console.log(data)
             // otp sent, now show the box to type it
             setOtpMode(true)
         } catch (error: any) {
-            console.log(error.response.data.message)
         }
     }
     // reached drop - same flow, otp goes to customer
@@ -103,7 +101,6 @@ function page() {
             const { data } = await axios.post("/api/partner/bookings/otp/drop/send", { bookingId: booking?._id })
             setDropOtpMode(true)
         } catch (error) {
-            console.log(error)
         }
     }
     // correct OTP starts the ride
@@ -118,7 +115,6 @@ function page() {
             setStatus("started")
            setBooking(prev=>prev?{...prev,bookingStatus:"started"}:prev)
         } catch (error:any) {
-            console.log(error)
               setLoadingOtp(false)
             // wrong otp - keep box open, show why
             setOtpError(error.response.data.message ?? "Verification failed")
@@ -134,7 +130,6 @@ function page() {
             setStatus("completed")
             setBooking(prev=>prev?{...prev,bookingStatus:"completed"}:prev)
         } catch (error:any) {
-            console.log(error)
               setLoadingDropOtp(false)
             // wrong drop otp, ride stays started
             setDropOtpError(error.response.data.message ?? "Verification failed")
@@ -156,14 +151,12 @@ function page() {
                     return
                 }
                 setBooking(data)
-                console.log(data)
               
                 setStatus(data.bookingStatus)
                 setPickUpPos([data.pickUpLocation.coordinates[1], data.pickUpLocation.coordinates[0]])
                 setDropPos([data.dropLocation.coordinates[1], data.dropLocation.coordinates[0]])
                 setLoading(false)
             } catch (error: any) {
-                console.log(error.response.data.message)
                 setLoading(false)
             }
         }

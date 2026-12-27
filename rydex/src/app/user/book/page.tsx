@@ -73,7 +73,6 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
     limit: 5
   }
 })
-    console.log(data)
     // keep only fields we need, lat lng flipped
     let results:Place[]=(data.features ?? []).map((f:any)=>({
     id:String(f.properties.osm_id),
@@ -92,7 +91,6 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
     // show suggestions under input
     setResults(results)
   } catch (error) {
-    console.log(error)
      setResults([])
   }
 }
@@ -118,7 +116,6 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
             filter:"countrycode:in"
           }
         })
-        console.log(data)
        // fill pickup with current address
        if(data.features.length){
         const p=data.features[0].properties
@@ -131,7 +128,6 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
         setLocating(false)
        }
        } catch (error) {
-        console.log(error)
         setLocating(false)
        }
      })

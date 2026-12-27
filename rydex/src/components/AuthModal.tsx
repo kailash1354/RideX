@@ -57,7 +57,6 @@ function AuthModal({ open, onClose }: propType) {
         email,
         otp: otp.join(""),
       });
-      console.log(data);
       // verified, clear boxes and go to login
       setOtp(["", "", "", "", "", ""]);
       setErr("");
@@ -143,7 +142,7 @@ function AuthModal({ open, onClose }: propType) {
                 </div>
                 <div className="mb-6 text-center">
                   <h1 className="text-3xl font-extrabold tracking-widest">
-                    RYDEX
+                    RideX
                   </h1>
                   <p className="mt-1 text-xs text-gray-500">
                     Premium Vehicle Booking

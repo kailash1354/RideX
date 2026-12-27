@@ -49,12 +49,10 @@ function PricingModal({ open, onClose, data }: PropsType) {
 
             // send pricing and photo to backend
             const {data}=await axios.post("/api/partner/onboarding/pricing",formData)
-            console.log(data)
             setLoading(false)
             // saved, close the modal
             onClose()
         } catch (error:any) {
-            console.log(error.response.data.message ?? error)
             setLoading(false)
         }
     }

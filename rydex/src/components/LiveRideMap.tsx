@@ -104,7 +104,6 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
                         pLat,
                         pLon
                     )
- console.log(pickUpRoute)
                     // route towards drop side
                     const dropRoute = await getRoute(
                         dLat,
@@ -153,7 +152,6 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
                 })
                 }
             } catch (error) {
-             console.log(error)
             }
         }
 
