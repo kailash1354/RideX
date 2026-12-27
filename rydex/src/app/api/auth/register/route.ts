@@ -86,10 +86,15 @@ export async function POST(req: NextRequest) {
                 `<h2>Your Email Verification OTP is <strong>${otp}</strong></h2>`
             )
         } catch (e) {
-            // mail failed, clear otp so he can register again
+            // mail failed, clear otp and cooldown so he can retry at once
+            console.error("otp mail failed", e)
+            otpSentAt.delete(email)
             user.otpExpiresAt = undefined
             await user.save()
-            throw e
+            return NextResponse.json(
+                { message: "could not send otp email, please try again" },
+                { status: 502 }
+            )
         }
        
 

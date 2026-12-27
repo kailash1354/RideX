@@ -51,8 +51,14 @@ function AuthModal({ open, onClose }: propType) {
       setLoading(false);
     } catch (error: any) {
       setLoading(false);
-      // show server message, like email already used
-      setErr(error.response?.data?.message ?? "something went wrong");
+      const msg = error.response?.data?.message ?? "something went wrong";
+      // otp already on its way, open otp screen so he can enter it
+      if (msg.includes("otp already sent") || msg.includes("verify the otp")) {
+        setErr("otp already sent, check inbox and spam folder");
+        setStep("otp");
+        return;
+      }
+      setErr(msg);
     }
   };
   // join the 6 otp boxes and verify
