@@ -1,3 +1,4 @@
+// home page, what shows depends on the role
 import { auth } from "@/auth";
 import AdminDashboard from "@/components/AdminDashboard";
 import Footer from "@/components/Footer";
@@ -9,13 +10,18 @@ import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 
 export default async function Home() {
+// get session and user on the server itself
 const session=await auth()
+  // connect DB before finding user
   await connectDb()
   const user=await User.findOne({email:session?.user?.email})
+ // make it a plain object so components can use it
  const plainUser = JSON.parse(JSON.stringify(user))
   return (
    <div className="w-full min-h-screen bg-white">
+    {/* keeps partner location updated */}
     <GeoUpdater userId={plainUser?._id}/>
+    {/* partner, admin, or public home by role */}
     {plainUser?.role=="partner"
     ?
     <>

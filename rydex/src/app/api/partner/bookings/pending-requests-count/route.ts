@@ -1,3 +1,4 @@
+// only count of pending requests, for badge number
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
@@ -14,6 +15,7 @@ export async function GET(req:NextRequest) {
             )
         }
 
+        // find partner by his email
         const partner = await User.findOne({ email: session.user.email })
         if (!partner) {
             return NextResponse.json({ message: "partner not found" }
@@ -21,6 +23,8 @@ export async function GET(req:NextRequest) {
             )
         } 
 
+        // count only, do not load full bookings
+        // requested = still waiting for his reply
         const count=await Booking.countDocuments({
             driver:partner._id,
             bookingStatus:"requested"

@@ -1,3 +1,4 @@
+// all users here, role says who is who
 import mongoose, { Document, Mongoose } from "mongoose";
 
 type VideoKycStatus=
@@ -33,6 +34,7 @@ createdAt:Date;
 updatedAt:Date;
 }
 
+// one schema for user, partner and admin
 const userSchema=new mongoose.Schema<IUser>({
 name:{
     type:String,
@@ -46,6 +48,7 @@ email:{
 password:{
     type:String,
 },
+// role decides which pages he can open
 role:{
     type:String,
     default:"user",
@@ -55,6 +58,7 @@ isEmailVerified:{
     type:Boolean,
     default:false
 },
+// how far partner onboarding has gone
 partnerOnBoardingSteps:{
     type:Number,
     min:0,
@@ -64,6 +68,7 @@ partnerOnBoardingSteps:{
 mobileNumber:{
 type:String
 },
+// admin approval for partner
 partnerStatus:{
 type:String,
 enum:["pending","approved","rejected"],
@@ -72,6 +77,7 @@ default:"pending"
 rejectionReason:{
 type:String
 },
+// video kyc stage for partner
 videoKycStatus:{
     type:String,
     enum:[  "not_required" , "pending","in_progress", "approved", "rejected"],
@@ -83,16 +89,19 @@ videoKycRoomId:{
 videoKycRejectionReason:{
     type:String
 },
+// email otp and its expiry time
 otp:{
     type:String
 },
 otpExpiresAt:{
     type:Date
 },
+// driver socket id, to send ride requests
 socketId:{
     type:String,
     default:null
 },
+// driver live location, [lng, lat] for geo search
 location:{
     type:{
         type:String,
@@ -101,6 +110,7 @@ location:{
     coordinates:[Number]
 }
 ,
+// online drivers only get ride requests
 isOnline:{
     type:Boolean,
     default:false,
@@ -109,6 +119,7 @@ isOnline:{
 
 },{timestamps:true})
 
+// index for nearby driver search
 userSchema.index({location:"2dsphere"})
 
 const User=mongoose.models.User || mongoose.model("User",userSchema)

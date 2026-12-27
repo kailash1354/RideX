@@ -1,4 +1,5 @@
 'use client'
+// map with pickup, drop and route
 import React, { useEffect, useState } from 'react'
 import L from "leaflet"
 import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
@@ -13,8 +14,10 @@ type props = {
   onDistance: (d: number) => void
 }
 
+// zoom map so both markers show
 function FitBounds({ p1, p2 }: { p1: [number, number], p2: [number, number] }) {
   const map = useMap()
+  // refit map whenever either marker moves
   useEffect(() => {
     map.invalidateSize()
     map.fitBounds([p1, p2], { padding: [72, 72], maxZoom: 15, animate: true, duration: 1 })
@@ -23,6 +26,7 @@ function FitBounds({ p1, p2 }: { p1: [number, number], p2: [number, number] }) {
 }
 
 
+// custom pickup pin with label, built as html
 const pickUpIcon = new L.DivIcon({
   html: `<div style="display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 6px 18px rgba(0,0,0,0.22))">
       <div style="
@@ -45,6 +49,7 @@ const pickUpIcon = new L.DivIcon({
   iconAnchor: [45, 58]
 })
 
+// same pin style for drop point
 const dropIcon = new L.DivIcon({
   html: `<div style="display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 6px 18px rgba(0,0,0,0.22))">
       <div style="
@@ -72,22 +77,26 @@ const dropIcon = new L.DivIcon({
 
 function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
 
+  // p1 pickup point, p2 drop point, route is road line
   const [p1, setP1] = useState<[number, number]>()
   const [p2, setP2] = useState<[number, number]>()
   const [route, setRoute] = useState<[number, number][]>([])
   const [km, setKm] = useState<number | null>(0)
+  // ready hides loading screen over map
   const [ready, setReady] = useState(false)
+  // turn place name into lat and lon
   const geoCoding = async (q: string): Promise<[number, number] | null> => {
     try {
       const { data } = await axios.get("https://api.geoapify.com/v1/geocode/autocomplete", {
   params: {
     text: q.trim(),
     apiKey: process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY,
-    filter: "countrycode:in", // India ke liye fix
+    filter: "countrycode:in", // India only
     limit: 1
   }
 })
       if (!data.features.length) return null
+      // api gives lon first, leaflet wants lat first
       const [lon, lat] = data.features[0].geometry.coordinates
       return [lat, lon];
     } catch (error) {
@@ -96,6 +105,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
     }
   }
 
+  // opposite: point on map to readable address
   const reverseGeoCoding=async (lat:number,lon:number)=>{
 
     const {data}=await axios.get("https://api.geoapify.com/v1/geocode/reverse",{
@@ -109,32 +119,40 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
         
        if(!data.features.length)return;
         const p=data.features[0].properties
+        // join address parts, skip empty ones
         return [p.name,p.street,p.city,p.state,p.country].filter(Boolean).join(",")
 
   }
 
+  // get road route and km from OSRM
   const loadRoute = async (p: [number, number], d: [number, number]) => {
     try {
       const { data } = await axios.get(`https://router.project-osrm.org/route/v1/driving/${p[1]},${p[0]};${d[1]},${d[0]}?overview=full&geometries=geojson`)
       console.log(data)
       if (!data.routes.length) return;
+      // flip each route point to lat,lon for leaflet
       setRoute(data.routes[0].geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
+      // distance comes in meters, show in km
       const distKm = +((data.routes[0].distance) / 1000).toFixed(2)
       setKm(distKm)
+      // parent needs km for fare calculation
       onDistance(distKm)
     } catch (error) {
       console.log(error)
     }
   }
 
+  // drag marker, get new address and route
   const dragPickUp = async (lat: number, lon: number) => {
     const addr=await reverseGeoCoding(lat,lon)
     setP1([lat, lon])
     if (p2) {
       loadRoute([lat, lon], p2)
     }
+    // send new pickup address up to parent
     onChange?.(addr!,drop)
   }
+  // same flow when drop marker is dragged
   const dragDrop = async (lat: number, lon: number) => {
     const addr=await reverseGeoCoding(lat,lon)
     setP2([lat, lon])
@@ -147,6 +165,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
 
 
 
+  // pickup or drop text changed, rebuild map points
   useEffect(() => {
     setReady(false)
     if (pickUp && drop) {
@@ -154,6 +173,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
         const a = await geoCoding(pickUp)
         console.log(a)
         const b = await geoCoding(drop)
+        // address not found, keep loading screen
         if (!a || !b) {
           return
         }
@@ -179,6 +199,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
       >
 
 
+        {/* light map tiles from carto */}
         <TileLayer
 
           attribution='&copy; <a href="https://carto.com/">"CARTO"</a> contributors'
@@ -186,6 +207,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
 
         {p1 && p2 && <FitBounds p1={p1} p2={p2} />}
 
+        {/* draggable pickup marker */}
         {p1 && <Marker
           position={p1}
           icon={pickUpIcon}
@@ -209,6 +231,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
           }}
         />}
 
+        {/* road route line between markers */}
         {route.length > 0 && (
           <>
             <Polyline positions={route} pathOptions={{ color: "#0a0a0a", weight: 4, lineCap: "round", lineJoin: "round" }} />
@@ -218,6 +241,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
 
       </MapContainer>
 
+      {/* loading cover till route is ready */}
       <AnimatePresence>
         {!ready && (
           <motion.div
@@ -249,6 +273,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
         )}
       </AnimatePresence>
 
+      {/* distance and rough time badge */}
       <AnimatePresence>
         {ready && km!==null && (
           <motion.div
@@ -261,6 +286,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
             <Navigation2 size={13} className="text-zinc-900"/>
             <span className='text-zinc-900 text-xs font-bold'>{km} km</span>
             <span className='w-px h-3 bg-zinc-200'/>
+            {/* rough time at 25 km per hour, min 3 min */}
             <span> ~{Math.max(3, Math.round((km / 25) * 60))} min</span>
 
           </motion.div>

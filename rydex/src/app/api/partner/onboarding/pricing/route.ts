@@ -1,3 +1,4 @@
+// partner sets his own fare - base, per km, waiting
 import { auth } from "@/auth";
 import uploadOnCloudinary from "@/lib/cloudinary";
 import connectDb from "@/lib/db";
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest) {
             )
         }
 
+        // fare is saved on vehicle, so need it first
         const vehicle = await Vehicle.findOne({ owner: partner._id })
         if (!vehicle) {
             return Response.json({ message: "vehicle not found" }
@@ -29,6 +31,7 @@ export async function POST(req: NextRequest) {
             )
         }
 
+        // formData because photo comes with fare
         const formData=await req.formData()
         const image=formData.get("image") as File | null
         const baseFare=formData.get("baseFare")
@@ -37,6 +40,7 @@ export async function POST(req: NextRequest) {
 
           let updated=false
 
+          // vehicle photo also goes to cloudinary
           if(image && image.size>0){
             const imageUrl=await uploadOnCloudinary(image)
             vehicle.imageUrl=imageUrl
@@ -44,6 +48,7 @@ export async function POST(req: NextRequest) {
           }
 
           
+          // update only fields he sent
           if(baseFare!==null){
             vehicle.baseFare=Number(baseFare)
             updated=true
@@ -63,9 +68,11 @@ export async function POST(req: NextRequest) {
             )
           }
 
+          // fare changed, admin will approve again
           vehicle.status="pending"
           vehicle.rejectionReason=undefined
           await vehicle.save()
+          // last onboarding step done
           partner.partnerOnBoardingSteps=6
           await partner.save()
 
@@ -83,6 +90,7 @@ export async function POST(req: NextRequest) {
 }
 
 
+// get vehicle with current fare
 export async function GET(){
     try {
          await connectDb()

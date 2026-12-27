@@ -1,3 +1,4 @@
+// admin commission of last 7 days, date wise
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { object } from "motion/react-client";
@@ -10,11 +11,13 @@ export async function GET() {
         const sevenDaysAgo=new Date()
         sevenDaysAgo.setDate(sevenDaysAgo.getDate()-7)
 
+        // only paid rides give commission
         const bookings=await Booking.find({
           paymentStatus:"paid",
           createdAt:{$gte:sevenDaysAgo}
         }).select("adminCommission createdAt")
 
+       // add commission date wise in one map
        let earningMap:Record<string,number>={}
 
        bookings.forEach(b => {
@@ -33,6 +36,7 @@ export async function GET() {
        });
 
 
+       // map to array for chart
        const earnings=Object.entries(earningMap).map(([date,earnings])=>(
         {
             date,earnings

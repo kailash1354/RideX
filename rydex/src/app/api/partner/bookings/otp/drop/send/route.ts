@@ -1,3 +1,4 @@
+// send drop otp to user email
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
@@ -7,6 +8,7 @@ export async function POST(req:NextRequest) {
     try {
         await connectDb()
         const {bookingId}=await req.json()
+        // need user email to send otp
         const booking=await Booking.findById(bookingId).populate("user")
         if(!booking){
             return NextResponse.json(
@@ -15,13 +17,16 @@ export async function POST(req:NextRequest) {
             )
         }
 
+        // 4 digit otp, valid for 5 minutes
         const otp=Math.floor(1000+Math.random()*9000).toString()
+        // save it, verify will compare later
         booking.dropOtp=otp
         booking.dropOtpExpires=new Date(Date.now()+5*60*1000)
         await booking.save()
 
+        // mail otp to user only
         if(booking.user.email){
-            await sendMail(booking.user.email,"Your Drop OTP - RideX", 
+            await sendMail(booking.user.email,"Your Drop OTP - RYDEX", 
                 `
         <div style="font-family:sans-serif;padding:20px">
           <h2>Ride OTP</h2>
@@ -36,7 +41,7 @@ export async function POST(req:NextRequest) {
 
           <br/>
 
-          <b>RideX</b>
+          <b>RYDEX</b>
         </div>
         `)
         }

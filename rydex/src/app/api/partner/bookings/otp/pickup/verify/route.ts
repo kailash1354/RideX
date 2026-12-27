@@ -1,3 +1,4 @@
+// check pickup otp given to driver
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
@@ -6,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 export async function POST(req:NextRequest) {
     try {
         await connectDb()
+        // otp partner typed, user told him
         const {bookingId,otp}=await req.json()
         const booking=await Booking.findById(bookingId).populate("user")
         if(!booking){
@@ -21,6 +23,7 @@ export async function POST(req:NextRequest) {
                 {status:400}
             ) 
         }
+         // wrong otp, do not start ride
          if(booking.pickUpOtp!=otp){
              return NextResponse.json(
                 {message:"incorrect pickup otp"},
@@ -34,7 +37,9 @@ export async function POST(req:NextRequest) {
             ) 
         }
        
+        // otp matched, ride starts now
         booking.bookingStatus="started"
+        // clear otp, cannot use again
         booking.pickUpOtp=""
         booking.pickUpOtpExpires=undefined
         await booking.save()

@@ -1,4 +1,5 @@
 'use client'
+// full checkout flow, request, accept, then pay
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowRight, Banknote, Bike, Car, CheckCircle, Clock, CreditCard, IndianRupee, Loader2, MapPin, Navigation, Shield, Truck, Wallet, XCircle } from 'lucide-react';
@@ -7,6 +8,7 @@ import { div } from 'motion/react-client';
 import axios from 'axios';
 import Razorpay from 'razorpay';
 import { getSocket } from '@/lib/socket';
+// icon and name for each vehicle type
 const VEHICLE_META: any = {
   bike: { label: "Bike", Icon: Bike },
   auto: { label: "Auto", Icon: Car },
@@ -14,39 +16,48 @@ const VEHICLE_META: any = {
   loading: { label: "Loading", Icon: Truck },
   truck: { label: "Truck", Icon: Truck },
 };
+// every screen this checkout can show
 type Status = "idle" | "requested" | "awaiting_payment"
   | "rejected" | "expired" 
   | "payment" | "confirmed";
 function CheckOutContent() {
   const router = useRouter()
+  // pickup, drop, fare come in the URL
   const params = useSearchParams()
   const [pickUp, setPickUp] = useState(params.get("pickUp") || "")
   const [drop, setDrop] = useState(params.get("drop") || "")
   const mobile = params.get("mobile")
+  // map points for pickup and drop
   const pickUpLat = Number(params.get("pickUpLat"))
   const pickUpLon = Number(params.get("pickUpLon"))
   const dropLat = Number(params.get("dropLat"))
   const dropLon = Number(params.get("dropLon"))
+  // vehicle, driver and fare picked earlier
   const vehicle = params.get("vehicle") || ""
   const driverId = params.get("driverId") || ""
   const vehicleId = params.get("vehicleId") || ""
   const fare = params.get("fare") || ""
   const { Icon, label } = VEHICLE_META[vehicle]
+  // loading spinner, status picks the screen, booking is saved here
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState<Status>("idle")
   const [booking, setBooking] = useState<any>()
+  // cash is picked by default
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "online">("cash")
 
+  // tap request and the booking is created
   const handleRequestBooking = async () => {
     setLoading(true)
     try {
       console.log(dropLat)
+      // send the ride request to backend
       const { data } = await axios.post("/api/booking/create", {
 
         driverId,
         vehicleId,
         pickUpAddress: pickUp,
         dropAddress: drop,
+        // geo point order is lon, lat, not lat, lon
         pickUpLocation: {
           type: "Point",
           coordinates: [pickUpLon, pickUpLat]
@@ -58,42 +69,53 @@ function CheckOutContent() {
         fare,
         mobileNumber: mobile,
       })
+      // booking saved, now waiting for driver
       setBooking(data)
       setLoading(false)
       setStatus("requested")
+      // request failed, stop the spinner
     } catch (error: any) {
       setLoading(false)
       console.log(error.response.data.message)
     }
   }
 
+    // driver accept or reject comes over socket
     useEffect(()=>{
+       // live connection for driver reply
        const socket=getSocket()
+       // driver said yes, move towards payment
        socket.on("accept-booking",(data)=>{
         setStatus(data)
        })
+       // driver said no, back to start
        socket.on("reject-booking",(data)=>{
         setStatus(data)
        })
+       // stop listening when page closes
        return ()=>{
           socket.off("accept-booking")
           socket.off("reject-booking")
        }
       },[])
 
+  // razorpay script loads only at payment time
   const loadRazorpayScript = () => {
     return new Promise((resolve) => {
 
+      // no browser on server, cannot load script
       if (typeof window === "undefined") {
         resolve(false)
         return;
       }
 
+      // already loaded once, reuse it
       if ((window as any).Razorpay) {
         resolve(true)
         return;
       }
 
+      // add razorpay script to the page
       const script = document.createElement("script")
       script.src = "https://checkout.razorpay.com/v1/checkout.js"
       script.onload = () => resolve(true)
@@ -102,17 +124,21 @@ function CheckOutContent() {
     })
   }
 
+  // cash or online, both confirm from here
   const handleConfirmPayment = async () => {
+    // no booking yet, nothing to pay
     if (!booking || !paymentMethod) return;
     setLoading(true)
     try {
 
+      // online path, razorpay popup will open
       if (paymentMethod == "online") {
         const razorpayLoaded = await loadRazorpayScript()
         if (!razorpayLoaded) {
           alert("razorpay script failed to load")
         }
 
+        // backend makes the payment order first
         const { data } = await axios.post("/api/payment/create", {
           bookingId: booking._id
         })
@@ -120,13 +146,15 @@ function CheckOutContent() {
 
 
 
+        // razorpay popup settings, amount from backend
         const paymentObject = new (window as any).Razorpay({
           key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
           amount: data.amount,
           currency: "INR",
-          name: "RideX",
+          name: "RYDEX",
           description: "Ride Payment",
           order_id: data.orderId,
+          // verify with backend after payment
           handler: async function (response: any) {
             const { data } = await axios.post("/api/payment/verify", {
               bookingId: booking._id,
@@ -134,6 +162,7 @@ function CheckOutContent() {
             })
             setLoading(false)
 
+            // payment verified, go to live ride
             if (data.success) {
               setStatus("confirmed")
               window.location.href = `/ride/${booking._id}`
@@ -144,9 +173,12 @@ function CheckOutContent() {
 
         })
 
+        // open the razorpay popup now
         paymentObject.open()
 
+        // cash means no online payment
       } else {
+        // tell backend this cash ride is confirmed
         const { data } = await axios.get(`/api/booking/${booking._id}/confirm`)
         setLoading(false)
         if (data.success) {
@@ -154,6 +186,7 @@ function CheckOutContent() {
           window.location.href = `/user/ride/${booking._id}`
         }
       }
+      // something failed, unlock the button
     } catch (error) {
       console.log(error)
       setLoading(false)
@@ -162,16 +195,20 @@ function CheckOutContent() {
   }
 
 
+  // bring back the running booking on refresh
   const fetchActiveBooking = async () => {
     try {
+      // ask backend for any running booking
       const { data } = await axios.get("/api/booking/active")
       setBooking(data.booking)
+      // restore that booking status on screen
       setStatus(data.booking.bookingStatus || data.booking)
     } catch (error) {
       console.log(error)
     }
   }
 
+  // user cancels while waiting for driver
   const handleCancel = async () => {
     try {
       const { data } = await axios.get(`/api/booking/${booking._id}/cancel`)
@@ -181,17 +218,22 @@ function CheckOutContent() {
     }
   }
 
+  // check for running booking on first load
   useEffect(() => {
     fetchActiveBooking()
   }, [])
 
+  // show payment options 2 seconds after accept
   useEffect(() => {
+    // only after driver accepts
     if (status !== "awaiting_payment") return;
     const t = setTimeout(() => {
       setStatus("payment")
     }, 2000)
+    // clear timer if user leaves early
     return () => { clearTimeout(t) }
   }, [status])
+  // left card is ride summary, right card changes with status
   return (
     <div className='min-h-screen bg-zinc-100 px-4 py-12'>
       <div className='relative max-w-6xl mx-auto z-10'>
@@ -208,6 +250,7 @@ function CheckOutContent() {
           <h1 className='text-4xl font-black tracking-tight text-zinc-900'>Checkout</h1>
           <p className='text-zinc-400 text-sm mt-1.5 font-medium'>Review your ride and confirm</p>
         </motion.div>
+        {/* ride summary and action card */}
         <div className='grid lg:grid-cols-2 gap-6'>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -228,6 +271,7 @@ function CheckOutContent() {
                 </div>
               </div>
 
+              {/* pickup and drop */}
               <div className='bg-zinc-50 border border-zinc-100 rounded-2xl overflow-hidden mb-8'>
                 <div className='flex gap-4 px-5 py-4 border-b border-zinc-100'>
                   <div className='flex flex-col items-center flex-shrink-0 pt-0.5'>
@@ -255,6 +299,7 @@ function CheckOutContent() {
                 </div>
               </div>
 
+              {/* total fare */}
               <div className='flex items-end justify-between pt-6 border-t border-zinc-100'>
                 <div >
                   <p className='text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400 mb-1'>Total Fare</p>
@@ -284,8 +329,10 @@ function CheckOutContent() {
           >
             <div className='h-1 bg-zinc-900' />
             <div className='flex-1 p-8 sm:p-10 flex flex-col'>
+              {/* one screen at a time, based on status */}
               <AnimatePresence mode="wait">
 
+                {/* idle or rejected, request button */}
                 {(status == "idle" || status == "rejected") && (
                   <motion.div
                     key="idle"
@@ -313,6 +360,7 @@ function CheckOutContent() {
                         }
                       </div>
                     </div>
+                    {/* request ride button */}
                     <motion.button
                       whileTap={{ scale: 0.97 }}
                       whileHover={{ scale: 1.02 }}
@@ -325,6 +373,7 @@ function CheckOutContent() {
                   </motion.div>
                 )}
 
+                {/* waiting for driver to accept */}
                 {status == "requested" && (
                   <motion.div
                     key="requested"
@@ -351,6 +400,7 @@ function CheckOutContent() {
                       <p className='text-zinc-400 text-sm font-medium'>Waiting for driver to accept…</p>
                     </div>
 
+                    {/* cancel while waiting */}
                     <motion.div
                       whileTap={{ scale: 0.95 }}
                       onClick={handleCancel}
@@ -363,6 +413,7 @@ function CheckOutContent() {
                   </motion.div>
                 )}
 
+                {/* driver accepted, short pause before payment */}
                 {status == "awaiting_payment" && (
                   <motion.div
                     key="awaiting_payment"
@@ -399,6 +450,7 @@ function CheckOutContent() {
                   </motion.div>
                 )}
 
+                {/* choose cash or online */}
                 {status == "payment" && (
                   <motion.div
                     key="payment"
@@ -413,11 +465,13 @@ function CheckOutContent() {
                       <h3 className='text-2xl font-black text-zinc-900'>Select Payment Method</h3>
                     </div>
 
+                    {/* two payment options */}
                     <div className='space-y-3'>
                       {[
                         { id: "cash", Icon: Banknote, title: "Cash", sub: "Pay driver after ride" },
                         { id: "online", Icon: Wallet, title: "Online Payment", sub: "UPI · Card · Netbanking" }
                       ].map((p, i) => {
+                        // highlight the picked option
                         const active = paymentMethod == p.id
                         return (
                           <motion.div
@@ -450,6 +504,7 @@ function CheckOutContent() {
                         )
                       })}
                     </div>
+                    {/* confirm cash or pay online */}
                     <motion.button
                       whileTap={{ scale: 0.97 }}
                       onClick={handleConfirmPayment}
@@ -472,6 +527,7 @@ function CheckOutContent() {
                   </motion.div>
                 )}
 
+                {/* ride confirmed */}
                 {status == "confirmed" && (
                   <motion.div
                     key="confirmed"
@@ -515,6 +571,7 @@ initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ dela
                       </motion.p>
                     </div>
 
+                    {/* go to live tracking */}
                     <motion.button
                     initial={{ opacity: 0, y: 8 }} 
                     animate={{ opacity: 1, y: 0 }} 

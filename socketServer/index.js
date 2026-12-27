@@ -1,3 +1,6 @@
+// realtime server, kept separate from the app
+// in: socket events and /emit calls from main app
+// out: live updates to user, driver and ride room
 import express from "express"
 import dotenv from "dotenv"
 import mongoose from "mongoose"
@@ -20,6 +23,7 @@ const app=express()
 app.use(express.json())
 const server=http.createServer(app)
 
+// only main app can connect here
 const io=new Server(server,{
     cors:{
         origin:process.env.NEXT_BASE_URL
@@ -27,10 +31,12 @@ const io=new Server(server,{
 })
 
 
+// main app posts here to ping one user
 app.post("/emit",async (req,res)=>{
 const {event,userId,data}=req.body
 try {
     const user=await User.findById(userId)
+    // send only if he is online right now
     if(user.socketId){
 io.to(user.socketId).emit(event,data)
     }
@@ -41,8 +47,10 @@ io.to(user.socketId).emit(event,data)
 }
 })
 
+// new client connected, listen to his events
 io.on("connection",(socket)=>{
   
+   // on connect, save who this socket is
    socket.on("identity",async (userId)=>{
       socket.userId=userId
       await User.findByIdAndUpdate(userId,{
@@ -53,6 +61,7 @@ io.on("connection",(socket)=>{
    })
 
 
+   // save driver location, [lng, lat] order
    socket.on("update-location",async ({userId,latitude,longitude})=>{
     await User.findByIdAndUpdate(userId,{
         location:{
@@ -62,11 +71,13 @@ io.on("connection",(socket)=>{
     })
    })
 
+   // user and driver join the same room
    socket.on("join-ride",(bookingId)=>{
     console.log("join ride",bookingId)
     socket.join(`ride-${bookingId}`)
    })
 
+   // send driver location to the ride room
    socket.on("driver-location-update",({bookingId,latitude,longitude,status})=>{
     io.to(`ride-${bookingId}`).emit("driver-location",{
         latitude,
@@ -74,11 +85,13 @@ io.on("connection",(socket)=>{
     })
    })
 
+   // chat also goes to the ride room
    socket.on("chat-message",(data)=>{
     io.to(`ride-${data.bookingId}`).emit("chat-message",data)
    })
 
 
+   // app closed, mark offline
    socket.on("disconnect",async ()=>{
     if(!socket.userId)return;
 await User.findByIdAndUpdate(socket.userId,{
@@ -92,6 +105,7 @@ await User.findByIdAndUpdate(socket.userId,{
 
 
 
+// start server, then connect db
 server.listen(port,()=>{
     console.log("server started")
     connectDb()

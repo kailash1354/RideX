@@ -1,3 +1,4 @@
+// cash chosen, confirm the booking
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
@@ -8,6 +9,7 @@ export async function GET(
 ){
 try {
     await connectDb()
+    // booking id comes in the url
     const bookingId=(await context.params).id
      const booking = await Booking.findById(bookingId)
             if (!booking) {
@@ -16,8 +18,10 @@ try {
                 )
             }
          
+            // skip online pay, cash after ride
             booking.paymentStatus="cash"
             booking.bookingStatus = "confirmed"
+            // save both changes in db
             await booking.save()
     
              return NextResponse.json(

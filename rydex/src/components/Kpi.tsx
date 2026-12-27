@@ -1,7 +1,9 @@
 'use client'
+// one stat card, like total partners or pending
 import React from 'react'
 import {motion} from "motion/react"
 
+// color changes with the variant
 const KPI_CONFIG: Record<string, {
   iconBg: string; iconColor: string; cardHover: string;
 }> = {
@@ -28,8 +30,10 @@ const KPI_CONFIG: Record<string, {
 };
 
 
+// label, value, icon, color variant
 function Kpi({label,value,icon,variant}:any) {
 
+    // pick colors for this variant
     const cfg=KPI_CONFIG[variant]
     console.log(cfg)
   return (
@@ -39,9 +43,11 @@ function Kpi({label,value,icon,variant}:any) {
       className={`bg-white rounded-2xl p-5 border border-gray-100 shadow-sm
         cursor-default relative overflow-hidden group ${cfg.cardHover}`}
     >
+      {/* soft color wash on hover */}
       <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300
         rounded-2xl ${cfg.iconBg}`} style={{ zIndex: 0 }}/>
       <div className='relative z-10'>
+        {/* icon box */}
         <motion.div
         whileHover={{ rotate: -6, scale: 1.1 }}
             transition={{ type: "spring", stiffness: 400 }}
@@ -51,6 +57,7 @@ function Kpi({label,value,icon,variant}:any) {
 {icon}
         </motion.div>
 
+        {/* label and big number */}
         <p className='text-xs font-semibold uppercase tracking-widest text-gray-400 mb-1'>{label}</p>
 
         <motion.div

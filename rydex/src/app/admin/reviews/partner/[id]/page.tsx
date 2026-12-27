@@ -1,4 +1,5 @@
 'use client'
+// admin checks partner details, approves or rejects
 import AnimatedCard from '@/components/AnimatedCard'
 import DocPreview from '@/components/DocPreview'
 import { IPartnerBank } from '@/models/partnerBank.model'
@@ -12,18 +13,22 @@ import { useParams, useRouter } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 function page() {
+    // partner id comes from url
     const { id } = useParams()
     const [data, setData] = useState<IUser | null>(null)
     const [loading, setLoading] = useState(true)
+    // vehicle, docs, bank shown in separate cards
     const [vehicleDetails, setVehicleDetails] = useState<IVehicle | null>(null)
     const [partnerDocs, setPartnerDocs] = useState<IPartnerDocs | null>(null)
     const [partnerBank, setPartnerBank] = useState<IPartnerBank | null>(null)
+    // confirm popups for approve / reject
     const [showApprove, setShowApprove] = useState(false)
     const [showReject, setShowReject] = useState(false)
     const [rejectionReason,setRejectionReason]=useState("")
     const [approveLoading,setApproveLoading]=useState(false)
       const [rejectLoading,setRejectLoading]=useState(false)
     const router = useRouter()
+    // one call gets partner + vehicle + docs + bank by id
     const handleGetPartner = async () => {
         try {
             const { data } = await axios.get(`/api/admin/reviews/partner/${id}`)
@@ -38,11 +43,13 @@ function page() {
         }
     }
 
+    // load partner when page opens
     useEffect(() => {
         handleGetPartner()
     }, [])
 
 
+    // wait for data before showing cards
     if (loading) {
         return (
             <div className="min-h-screen grid place-items-center text-gray-500">
@@ -51,6 +58,7 @@ function page() {
         )
     }
 
+    // after approve partner can take rides
     const handleApprove=async ()=>{
         setApproveLoading(true)
 try {
@@ -63,6 +71,7 @@ try {
      setApproveLoading(false)
 }
     }
+     // reject needs a reason for the partner
      const handleReject=async ()=>{
       setRejectLoading(true)
 try {
@@ -79,6 +88,7 @@ try {
     }
     return (
         <div className='min-h-screen bg-linear-to-br from-gray-100 to-gray-200'>
+            {/* top bar - name, email, status badge */}
             <div className='sticky top-0 z-40 backdrop-blur-xl bg-white/70 border-b'>
                 <div className='max-w-7xl mx-auto px-4 h-16 flex items-center gap-4'>
                     <button className='w-10 h-10 rounded-full border flex items-center justify-center hover:bg-gray-100 transition' onClick={() => router.back()}>
@@ -111,6 +121,7 @@ try {
 
             <main className='max-w-7xl mx-auto px-4 py-12 grid lg:grid-cols-3 gap-10'>
                 <div className='lg:col-span-2 space-y-8'>
+                    {/* vehicle type, number, model */}
                     <AnimatedCard title="Vehicle Details" icon={<Car size={18} />}>
                         <div className='flex justify-between text-sm'>
                             <span className='text-gray-500'>Vehicle Type</span>
@@ -127,6 +138,7 @@ try {
                         </div>
                     </AnimatedCard>
 
+                    {/* admin checks documents here */}
                     <AnimatedCard title="Documents" icon={<FileText size={18} />}>
                         <div className='grid grid-cols-1 sm:grid-cols-3 gap-6'>
                             <DocPreview label={"Aadhaar"} url={partnerDocs?.aadharUrl} />
@@ -137,6 +149,7 @@ try {
                 </div>
 
                 <div className='space-y-8'>
+                    {/* payout details for checking */}
                     <AnimatedCard title={"Bank Details"} icon={<Landmark size={18} />}>
                         <div className='flex justify-between text-sm'>
                             <span className='text-gray-500'>Account Holder</span>
@@ -157,6 +170,7 @@ try {
 
                     </AnimatedCard>
 
+                    {/* approve / reject only if still pending */}
                     {data?.partnerStatus == "pending" && (
                         <motion.div
                             initial={{ opacity: 0, y: 30 }}
@@ -175,6 +189,7 @@ try {
 
                                 <button
                                     className='py-3 rounded-2xl bg-linear-to-r from-black to-gray-800 text-white font-semibold hover:opacity-90 transition'
+                                    // ask confirm first, don't approve directly
                                     onClick={()=>setShowApprove(true)}
                                 >Approve
                                 </button>
@@ -193,6 +208,7 @@ try {
 
 
             <AnimatePresence>
+                {/* approve confirm popup */}
                 {showApprove && (
                     <motion.div
                         className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center px-4"
@@ -221,6 +237,7 @@ try {
             </AnimatePresence>
 
             <AnimatePresence>
+                {/* reject popup, reason is typed here */}
                 {showReject && (
                     <motion.div
                         className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center px-4"

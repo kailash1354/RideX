@@ -1,3 +1,4 @@
+// cancel booking, only if still requested
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { NextRequest, NextResponse } from "next/server";
@@ -7,10 +8,12 @@ export async function GET(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        // booking id comes in the url
         const id = (await context.params).id
         await connectDb()
         const booking = await Booking.findById(id)
 
+        // driver accepted, cannot cancel now
         if (!booking || booking.bookingStatus !== "requested") {
             return NextResponse.json(
                 { message: "invalid" },
@@ -18,6 +21,7 @@ export async function GET(
             )
         }
 
+        // change status, do not delete booking
         booking.bookingStatus="cancelled"
      
         await booking.save()

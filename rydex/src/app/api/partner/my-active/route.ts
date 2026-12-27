@@ -1,3 +1,4 @@
+// partner current ride, for page refresh
 import { auth } from "@/auth"
 import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model"
@@ -14,12 +15,17 @@ export async function GET() {
             )
         }
 
+// find partner from login email
 const user=await User.findOne({email:session.user.email})
+// confirmed or started means active
+// findOne, partner has one live ride
 const booking=await Booking.findOne({
     driver:user._id,
     bookingStatus:{$in:[ "confirmed", "started"]}
+// full user, vehicle, driver details too
 }).populate("user vehicle driver")
 
+// send ride, or null if none
 return NextResponse.json(booking
                 , { status: 200 }
             )

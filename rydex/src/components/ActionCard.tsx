@@ -1,6 +1,8 @@
 'use client'
+// card with a title and one button
 import React from 'react'
 
+// parent decides what the click does
 function ActionCard({icon,title,button,onclick}:any) {
   return (
     <div className=' bg-white 
@@ -13,10 +15,12 @@ function ActionCard({icon,title,button,onclick}:any) {
         justify-between 
         items-start sm:items-center 
         gap-5'>
+      {/* icon and title */}
       <div className='flex items-center gap-4'>
         <div className='bg-black text-white p-3 md:p-4 rounded-xl shrink-0'>{icon}</div>
         <div className='text-base sm:text-lg md:text-xl font-semibold'>{title}</div>
       </div>
+      {/* action button */}
       <button className=' w-full sm:w-auto
           bg-black 
           text-white 

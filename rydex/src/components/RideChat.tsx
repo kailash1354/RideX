@@ -1,4 +1,5 @@
 'use client'
+// chat inside a ride, live over socket
 import axios from 'axios'
 import { Send, Sparkles, X } from 'lucide-react'
 import { div } from 'motion/react-client'
@@ -7,6 +8,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { useSelector } from 'react-redux'
 import { RootState } from '@/redux/store'
 import { getSocket } from '@/lib/socket'
+// one chat message shape
 type message = {
     bookingId: string,
     sender: "user" | "driver",
@@ -15,73 +17,94 @@ type message = {
 }
 function RideChat({ currentRole, bookingId, userName, driverName }: any) {
 
+    // show other person name on top
     const otherName = currentRole == "user" ? driverName : userName
     const myName = currentRole == "user" ? userName : driverName
+    // messages list, last one feeds AI suggestions
     const [messages, setMessages] = useState<message[]>([])
     const [lastMessage, setLastMessage] = useState("")
+    // text being typed right now
     const [text, setText] = useState("")
     const { userData } = useSelector((state: RootState) => state.user)
+    // AI reply ideas and their loading state
     const [suggestions, setSuggestions] = useState<string[]>([])
     const [showAI, setShowAI] = useState(false)
     const [aiLoading, setAiLoading] = useState(false)
+    // invisible end point, used for auto scroll
     const messagesEndRef=useRef<HTMLDivElement>(null)
 
+    // scroll down when a new message comes
     useEffect(()=>{
 messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
     },[messages])
+    // save first, then send live over socket
     const sendMsg = async () => {
         const socket=getSocket()
         try {
+            // save message in DB first
             const { data } = await axios.post("/api/chat/send", {
                 sender: currentRole,
                 text,
                 bookingId
             })
             console.log(data)
+            // then push it live to other side
             socket.emit("chat-message",data)
           
         } catch (error) {
             console.log(error)
         }
     }
+    // load old messages when chat opens
     const getAllMsgs = async () => {
         try {
+            // old messages for this booking
             const { data } = await axios.post("/api/chat/get-all", {
                 bookingId
             })
             console.log(data)
             setMessages(data)
+            // keep one message for AI context
             setLastMessage(data[0])
         } catch (error:any) {
             console.log(error.response.data.message)
         }
     }
 
+    // only hour and minute under bubble
     const formatTime = (dateInput: Date | string) => {
         const date = new Date(dateInput)
         return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     }
 
+    // load history once on open
     useEffect(() => {
         getAllMsgs()
     }, [])
 
+    // incoming messages join the list live
     useEffect(()=>{
        const socket=getSocket()
+       // new message arrives, add to list
        socket.on("chat-message",(data)=>{
         setMessages(prev=>[...prev,data])
        })
 
+       // stop listening when chat closes
        return ()=>{socket.off("chat-message")}
     },[])
+    // get reply ideas from the last message
     const getAISuggestions = async () => {
+        // open AI box with loading dots
         setAiLoading(true)
         setShowAI(true)
         try {
+            // backend asks AI for reply ideas
             const { data } = await axios.post("/api/chat/ai-suggestions", {
                 role: currentRole, lastMessage
             })
           
+            // AI reply comes as JSON text, parse it
             const jsonData=JSON.parse(data)
          setSuggestions(jsonData.suggestions)
             setAiLoading(false)
@@ -93,6 +116,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
     return (
         <div className='flex flex-col h-full min-h-0 bg-white rounded-2xl overflow-hidden border border-zinc-100'>
 
+            {/* chat header, other person */}
             <div className='flex-shrink-0 flex items-center gap-3 px-4 py-3 bg-white border-b border-zinc-100'>
                 <div className='relative flex-shrink-0'>
                     <div className='w-9 h-9 rounded-xl bg-zinc-950 flex items-center justify-center text-white text-xs font-bold'>
@@ -107,12 +131,14 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                 </div>
             </div>
 
+            {/* messages area */}
             <div
                 className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-zinc-50"
                 style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
             >
                 <style>{`div::-webkit-scrollbar { display: none; }`}</style>
 
+                {/* empty chat message */}
                 {messages.length === 0 && (
                     <div className='flex flex-col items-center justify-center h-full gap-3 py-16'>
                         <div className='w-12 h-12 rounded-2xl bg-zinc-100 flex items-center justify-center'>
@@ -124,8 +150,10 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                 )}
 
 
+                {/* message bubbles, mine right, theirs left */}
                 {messages.length > 0 && (
                     messages.map((m, i) => {
+                        // my message or other side message
                         const isMine = m.sender === currentRole
                         return (
                             <motion.div
@@ -148,10 +176,12 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                         )
                     })
                 )}
+            {/* scroll target at the bottom */}
             <div ref={messagesEndRef}/>
             </div>
 
 
+            {/* AI suggestions box */}
             <AnimatePresence>
                 {showAI && messages.length>0 && (
                     <motion.div
@@ -172,6 +202,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                             </div>
 
 
+                            {/* loading dots, then suggestion list */}
                             {aiLoading ? (
                                 <div className='flex flex-col gap-1.5'>
                                     {[1, 2, 3].map((i) => (
@@ -180,6 +211,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                                 </div>
                             ) : (
                                 <div className='flex flex-col gap-1.5'>
+                                    {/* tap suggestion, it fills the input */}
                                     {suggestions.map((s, i) => (
                                         <motion.div
                                             key={i}
@@ -211,8 +243,10 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
             </AnimatePresence>
 
 
+            {/* type and send row */}
             <div className='flex-shrink-0 px-4 pb-4 pt-2 bg-white'>
                 <div className='flex items-center gap-2 bg-zinc-100 rounded-2xl pl-3 pr-1.5 py-1.5'>
+                   {/* AI button, only after first message */}
                    {messages.length>0 && (
                     <motion.button
                      whileTap={{ scale: 0.9 }}
@@ -235,6 +269,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                    onChange={(e)=>setText(e.target.value)}
                    className='flex-1 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none py-1.5 min-w-0'/>
 
+                   {/* send button, off when empty */}
                    <motion.button
                     whileTap={{ scale: 0.88 }}
             onClick={() => sendMsg()}

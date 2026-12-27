@@ -1,3 +1,4 @@
+// verify the otp sent on email after register
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 
@@ -5,6 +6,7 @@ import User from "@/models/user.model";
 export async function POST(req: Request) {
     try {
         await connectDb()
+        // email and otp user typed
         const { email, otp } = await req.json()
         if (!email && !otp) {
             return Response.json(
@@ -28,6 +30,7 @@ export async function POST(req: Request) {
             )
         }
 
+          // expiry check before matching otp
           if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
             return Response.json(
                 { message: "otp has been expired" },
@@ -35,6 +38,7 @@ export async function POST(req: Request) {
             )
         }
 
+          // wrong otp, not verified
           if (!user.otp || user.otp!=otp) {
             return Response.json(
                 { message: "invalid otp" },
@@ -42,6 +46,7 @@ export async function POST(req: Request) {
             )
         }
 
+        // otp matched, mark verified and clear otp
         user.isEmailVerified=true
         user.otp=undefined
         user.otpExpiresAt=undefined

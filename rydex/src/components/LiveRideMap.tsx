@@ -1,8 +1,10 @@
+// live ride map, driver, pickup, drop, route
 import { LatLngExpression } from 'leaflet'
 import React, { useEffect, useState } from 'react'
 import { MapContainer, Marker, Polyline, TileLayer } from 'react-leaflet'
 import L from "leaflet"
 import axios from 'axios'
+// locations come from parent, stats go back up
 type Props = {
     driverLocation: [number, number] | null,
     pickUpLocation: [number, number] | null,
@@ -15,6 +17,7 @@ type Props = {
     })=>void
 }
 
+// custom markers, not the default leaflet pin
 const pickUpIcon = new L.DivIcon({
     html: `<div style="display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.28))">
       <div style="background:#0a0a0a;color:#fff;padding:5px 13px;border-radius:100px;font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;white-space:nowrap;font-family:system-ui">
@@ -27,6 +30,7 @@ const pickUpIcon = new L.DivIcon({
     iconSize: [80, 50],
     iconAnchor: [40, 50],
 })
+// drop marker, same style as pickup
 const dropIcon = new L.DivIcon({
     html: `<div style="display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.28))">
       <div style="background:#0a0a0a;color:#fff;padding:5px 13px;border-radius:100px;font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;white-space:nowrap;font-family:system-ui">
@@ -40,6 +44,7 @@ const dropIcon = new L.DivIcon({
     iconAnchor: [35, 50],
 })
 
+// driver marker with car icon
 const driverIcon = new L.DivIcon({
     html: `<div id="car-marker" style="
       width:52px; height:52px;
@@ -70,22 +75,28 @@ const driverIcon = new L.DivIcon({
 })
 
 function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,onStats }: Props) {
+    // route lines, driver to pickup and to drop
     const [routeToPickUp, setRouteToPickUp] = useState<[number, number][]>([])
     const [routeToDrop, setRouteToDrop] = useState<[number, number][]>([])
+    // driver moved, so redo route and ETA
     useEffect(() => {
+        // need all three points before routing
         if (!driverLocation || !pickUpLocation || !dropLocation) return;
         const [pLat, pLon] = pickUpLocation 
         const [dLat, dLon] = dropLocation 
         const [drLat, drLon] = driverLocation 
 
+        // OSRM gives the road route, not a straight line
         const getRoute = async (startLat: number, startLon: number, endLat: number, endLon: number) => {
             const res = await axios.get(`https://router.project-osrm.org/route/v1/driving/${startLon},${startLat};${endLon},${endLat}?overview=full&geometries=geojson`)
 
             return res.data.routes?.[0]
         }
 
+        // fetch both routes from OSRM
         const fetchRoutes = async () => {
             try {
+                // driver coming to pickup, show both routes
                 if (mapStatus === "arriving") {
                     const pickUpRoute = await getRoute(
                         drLat,
@@ -94,6 +105,7 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
                         pLon
                     )
  console.log(pickUpRoute)
+                    // route towards drop side
                     const dropRoute = await getRoute(
                         dLat,
                         dLon,
@@ -101,6 +113,7 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
                         drLon
                     )
 
+                    // OSRM gives lon,lat, leaflet wants lat,lon
                     if (pickUpRoute) {
                         setRouteToPickUp(pickUpRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
                     }
@@ -108,6 +121,7 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
                         setRouteToDrop(dropRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
                     }
 
+                // send distance and ETA to parent panel
                 onStats?.({
                     distanceToPickUp:(pickUpRoute?.distance ??0)/1000,
                   etaToPickUp:(pickUpRoute?.duration ??0)/60,
@@ -117,6 +131,7 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
 
 
 
+                // ride started, only drop route matters
                 }else{
                     setRouteToPickUp([])
                     
@@ -129,6 +144,7 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
                       if (dropRoute) {
                         setRouteToDrop(dropRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
                     }
+                     // pickup done, so pickup numbers are zero
                      onStats?.({
                     distanceToPickUp:0,
                   etaToPickUp:0,
@@ -141,14 +157,18 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
             }
         }
 
+        // run it now, effect reruns when driver moves
         fetchRoutes()
 
     }, [driverLocation,mapStatus])
 
+// pickup marker only while driver is coming
 const showPickMarker=mapStatus==="arriving"
+// which lines to draw for this status
 const showPickUpRoute=mapStatus==="arriving" && routeToPickUp.length>0
 const showDropRoute=mapStatus!="completed" && routeToDrop.length>0
 
+    // map fills the whole box
     return (
         <div className='relative h-full w-full bg-zinc-100'>
             <MapContainer
@@ -159,6 +179,7 @@ const showDropRoute=mapStatus!="completed" && routeToDrop.length>0
             >
 
 
+                {/* map tiles, the actual street map */}
                 <TileLayer
 
                     attribution='&copy; <a href="https://carto.com/">"CARTO"</a> contributors'
@@ -166,6 +187,7 @@ const showDropRoute=mapStatus!="completed" && routeToDrop.length>0
 
 
 
+                {/* pickup, drop and driver markers */}
                 {showPickMarker && <Marker
                     position={pickUpLocation as any}
                     icon={pickUpIcon}
@@ -186,6 +208,7 @@ const showDropRoute=mapStatus!="completed" && routeToDrop.length>0
 
                 />}
                 
+                {/* dashed line to pickup, solid line to drop */}
                 {showPickUpRoute && (
                     <Polyline positions={routeToPickUp}  pathOptions={{ color: "#888", weight: 4, dashArray: "2 10", lineCap: "round"  }}/>
                 )}

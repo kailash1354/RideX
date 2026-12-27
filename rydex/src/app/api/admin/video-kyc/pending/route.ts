@@ -1,3 +1,4 @@
+// partners waiting for video kyc
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -12,6 +13,7 @@ export async function GET() {
                     )
                 }
 
+          // step 4, kyc pending or already in call
           const partner=await User.find({
             role:"partner",
             partnerOnBoardingSteps:4,

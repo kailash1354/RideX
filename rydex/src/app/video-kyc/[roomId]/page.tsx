@@ -1,4 +1,5 @@
 'use client'
+// video KYC call - partner and admin join same room
 import React, { useEffect, useRef, useState } from 'react'
 import { ZegoUIKitPrebuilt } from '@zegocloud/zego-uikit-prebuilt';
 import { useSelector } from 'react-redux';
@@ -9,13 +10,17 @@ import { useParams, useRouter } from 'next/navigation';
 import axios from 'axios';
 import { AnimatePresence,motion } from 'motion/react';
 function page() {
+  // logged in user, role decides admin buttons
   const { userData } = useSelector((state: RootState) => state.user)
+  // zego call screen goes inside this box
   const containerRef = useRef<HTMLDivElement>(null)
+  // false = preview screen, true = in call
   const [joined, setJoined] = useState(false)
   const previewRef = useRef<HTMLVideoElement>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [isCameraOn, setIsCameraOn] = useState(true)
   const [isMicOn, setIsMicOn] = useState(true)
+ // room id from url, both join same room
  const {roomId}=useParams()
  const [loading,setLoading]=useState(false)
  const [reason,setReason]=useState("")
@@ -24,11 +29,13 @@ function page() {
  const [showApprovalModal,setShowApprovalModel]=useState(false)
   const [showRejectionModal,setShowRejectionModel]=useState(false)
  const router=useRouter()
+  // show own camera preview before joining
   useEffect(() => {
     if (joined) return
     let localstream: MediaStream
     const init = async () => {
       try {
+        // ask browser for camera + mic permission
         localstream = await navigator.mediaDevices.getUserMedia({
           video: true,
           audio: true
@@ -49,12 +56,14 @@ function page() {
 
   }, [])
 
+  // just disable the track, stream stays on
   const toggleCamera = () => {
     if (!stream) return
     stream.getVideoTracks().forEach((track) => track.enabled = !isCameraOn);
     setIsCameraOn(!isCameraOn)
   }
 
+  // mute / unmute mic, same track trick
   const toggleMic = () => {
 
     if (!stream) return
@@ -62,6 +71,7 @@ function page() {
     setIsMicOn(!isMicOn)
   }
 
+// admin verified on call, mark approved
 const handleApprove=async ()=>{
   setALoading(true)
 try {
@@ -74,6 +84,7 @@ try {
   setALoading(false)
 }
 }
+// admin rejects, reason goes with it
 const handleReject=async ()=>{
   setRLoading(true)
 try {
@@ -90,12 +101,14 @@ try {
 
 
 
+  // make Zego token, join 1-on-1 room by roomId
   const startCall = async () => {
     if (!containerRef) {
       return null
     }
     setLoading(true)
 
+    // name shown in call - Admin or partner name
     const displayName=userData?.role=="admin"?"Admin":`${userData?.name} (${userData?.email})`
     try {
       const appId = Number(process.env.NEXT_PUBLIC_ZEGO_APP_ID)
@@ -108,6 +121,7 @@ try {
         displayName
       )
 
+      // create call ui and join room
       const zp = ZegoUIKitPrebuilt.create(kitToken)
       zp.joinRoom({
         container: containerRef.current,
@@ -117,6 +131,7 @@ try {
         showPreJoinView: false
 
       });
+      // hide preview, show call screen
       setJoined(true)
       setLoading(false)
     } catch (error) {
@@ -131,6 +146,7 @@ try {
           <p className='text-xs text-gray-400'>{userData?.role == "admin" ? "Admin Verification" : "Partner Video KYC"}</p>
         </div>
 
+        {/* in-call buttons, approve/reject only for admin */}
         {joined && (
           <div className='flex flex-wrap gap-3'>
            {userData?.role==="admin" && (
@@ -164,6 +180,7 @@ try {
         <div ref={containerRef} className={`absolute inset-0 ${
             joined ? "block" : "hidden"
           }`}/>
+        {/* before joining - camera preview + join button */}
         {!joined && (
           <div className='h-full flex items-center justify-center px-4 py-10'>
             <div className='w-full max-w-6xl grid grid-cols-1 lg:grid-cols-2 gap-12 items-center'>
@@ -206,6 +223,7 @@ Secure Video KYC
 </div>
 
 <button
+   // tap to join zego room
    onClick={startCall}
    className="w-full bg-white text-black py-4 rounded-xl font-semibold"
    disabled={loading}
@@ -222,6 +240,7 @@ Secure Video KYC
         )}
       </div>
  <AnimatePresence>
+  {/* approve confirm popup */}
   {showApprovalModal && (
     <motion.div
      initial={{ opacity: 0 }}
@@ -252,6 +271,7 @@ Secure Video KYC
  </AnimatePresence>
 
  <AnimatePresence>
+  {/* reject popup, admin writes reason */}
   {showRejectionModal && (
     <motion.div
      initial={{ opacity: 0 }}

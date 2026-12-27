@@ -1,4 +1,6 @@
+// send mail from Gmail
 import nodemailer  from "nodemailer"
+// make one transporter, reuse it
 const transporter=nodemailer.createTransport({
     service:"gmail",
     auth:{
@@ -7,9 +9,10 @@ const transporter=nodemailer.createTransport({
     }
 })
 
+// caller gives to, subject and html body
 export const sendMail=async (to:string,subject:string,html:string)=>{
 await transporter.sendMail({
-    from:`"RideX" <${process.env.EMAIL}>`,
+    from:`"RYDEX" <${process.env.EMAIL}>`,
     to,
     subject,
     html

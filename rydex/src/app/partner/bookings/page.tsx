@@ -1,4 +1,5 @@
 "use client"
+// all rides assigned to partner, filter by status
 import { BookingStatus, PaymentStatus } from '@/models/booking.model'
 import { IUser } from '@/models/user.model'
 import { IVehicle } from '@/models/vehicle.model'
@@ -8,6 +9,7 @@ import { div } from 'motion/react-client'
 import React, { useEffect, useState } from 'react'
 import { motion } from "motion/react"
 import { useRouter } from 'next/navigation'
+// shape of one booking coming from api
 interface IBooking {
     user: IUser
     driver: IUser
@@ -44,10 +46,12 @@ interface IBooking {
     updatedAt?: Date
 }
 function page() {
+    // all my bookings + which filter is picked
     const [bookings, setBookings] = useState<IBooking[] | []>([])
     const [selectStatus, setSelectStatus] = useState("All")
     const [loading, setLoading] = useState(false)
   const router=useRouter()
+    // fetch all once, filtering happens on client
     useEffect(() => {
         const fetch = async () => {
             setLoading(true)
@@ -64,6 +68,7 @@ function page() {
         fetch()
     }, [])
 
+    // turn date into short readable form for card
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
         return date.toLocaleDateString('en-US', {
@@ -74,6 +79,7 @@ function page() {
         }).replace(',', '');
     };
 
+    // different badge colour per status
     const getStatusColor = (status: string) => {
         const colors: Record<string, string> = {
             confirmed: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -88,6 +94,7 @@ function page() {
     };
 
 
+    // small icon based on vehicle type
     const getVehicleIcon = (vehicleType?: string) => {
         switch (vehicleType?.toLowerCase()) {
             case 'bike':
@@ -104,6 +111,7 @@ function page() {
     };
 
 
+    // All shows everything, else only that status
     const filterBookings = selectStatus === "All"
         ? bookings
         : bookings.filter(b => b.bookingStatus === selectStatus.toLowerCase());
@@ -111,6 +119,7 @@ function page() {
     return (
         <div className='min-h-screen bg-gray-50'>
 
+            {/* page header with total rides */}
             <div className='bg-white border-b border-gray-200'>
                 <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'>
                     <div className='max-w-3xl mx-auto py-6'>
@@ -130,6 +139,7 @@ function page() {
             <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6'>
                 <div className='max-w-3xl mx-auto'>
 
+                    {/* count + status filter dropdown */}
                     <div className='flex justify-between items-center mb-6'>
                         <div className='text-sm text-gray-500'>
                             Showing {filterBookings.length} bookings
@@ -158,6 +168,7 @@ function page() {
                         </div>
                     )}
 
+                    {/* nothing for this filter */}
                     {!loading && filterBookings.length === 0 && (
                         <div className="bg-white rounded-xl shadow-sm p-12 text-center">
                             <Car className="w-12 h-12 text-gray-300 mx-auto mb-3" />
@@ -168,6 +179,7 @@ function page() {
 
                     {!loading && filterBookings.length > 0 && (
                         <div className='space-y-4'>
+                            {/* one card per booking */}
                             {filterBookings.map((b, i) => (
                                 <motion.div
                                     key={i}
@@ -176,6 +188,7 @@ function page() {
                                     transition={{ delay: i * 0.05 }}
                                 >
                                     <div className='bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all overflow-hidden'>
+                                        {/* customer name, status badge, phone */}
                                         <div className='flex items-center gap-3 p-4 bg-linear-to-r from-blue-50 to-indigo-50 border-b border-gray-20'>
                                             <div className='w-12 h-12 rounded-full overflow-hidden bg-blue-200 flex-shrink-0 border-2 border-white shadow-sm flex items-center justify-center'>
                                                 <User className="w-6 h-6 text-blue-600" />
@@ -207,6 +220,7 @@ function page() {
                                             </div>
                                         </div>
 
+                                        {/* pickup then drop address */}
                                         <div className='p-4 space-y-3'>
                                             <div className='flex items-start gap-3'>
                                                 <div className='flex-shrink-0 w-6 h-6 bg-green-100 rounded-full flex items-center justify-center'>
@@ -232,6 +246,7 @@ function page() {
                                             </div>
                                         </div>
 
+                                        {/* date on left, fare on right */}
                                         <div className='flex items-center justify-between px-4 py-3 bg-gray-50 border-t border-gray-200'>
                                             <div className='flex items-center gap-2 text-sm text-gray-600'>
                                                 <Calendar className="w-4 h-4 text-gray-400" />
@@ -252,9 +267,11 @@ function page() {
                                                     }`}>{b.paymentStatus}</span>
 
                                             </div>
+                                        {/* details button only for live / done rides */}
                                         {(b.bookingStatus === "completed" || b.bookingStatus === "confirmed" || b.bookingStatus === "started") && (
                                             <div className='flex items-center gap-2'>
                                                 <button
+                                            // go to live ride screen
                                             onClick={()=>router.push("/partner/active-ride")}
                                                     className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-4 py-1.5 rounded-lg transition-colors"
                                                 >

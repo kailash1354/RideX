@@ -1,15 +1,13 @@
+// logged-in user data for the whole app
 import { IUser } from '@/models/user.model'
 import { createSlice } from '@reduxjs/toolkit'
 
-
-
-// Define a type for the slice state
+// user data shape
 interface IuserState {
   userData: IUser | null
-
 }
 
-// Define the initial state using that type
+// start with no user
 const initialState: IuserState = {
   userData:null
 
@@ -17,15 +15,15 @@ const initialState: IuserState = {
 
 export const userSlice = createSlice({
   name: 'user',
-  // `createSlice` will infer the state type from the `initialState` argument
   initialState,
   reducers: {
+   // save the new user data
    setUserData:(state,action)=>{
    state.userData=action.payload
    }
   },
 })
 
+// dispatch this to update user everywhere
 export const { setUserData  } = userSlice.actions
-// Other code such as selectors can use the imported `RootState` typ
 export default userSlice.reducer

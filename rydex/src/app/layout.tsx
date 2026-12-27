@@ -1,3 +1,4 @@
+// outer shell for the whole app, fonts and providers
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
@@ -5,7 +6,9 @@ import Provider from "@/lib/Provider";
 import ReduxProvider from "@/redux/ReduxProvider";
 import InitUser from "@/InitUser";
 import "./globals.css";
+// leaflet css for the map, tiles break without it
 import "leaflet/dist/leaflet.css";
+// main font for whole app
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -16,9 +19,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// browser tab title and description
 export const metadata: Metadata = {
-  title: "RideX - Smart Vehicle Booking Platform",
-  description: "RideX ek modern multi-vendor vehicle booking platform hai jahan users aasaani se cars, bikes aur commercial vehicles book kar sakte hain. Secure login, verified owners aur transparent pricing ke saath RideX mobility ko simple aur reliable banata hai.",
+  title: "RYDEX - Smart Vehicle Booking Platform",
+  description: "RYDEX ek modern multi-vendor vehicle booking platform hai jahan users aasaani se cars, bikes aur commercial vehicles book kar sakte hain. Secure login, verified owners aur transparent pricing ke saath RYDEX mobility ko simple aur reliable banata hai.",
 };
 
 export default function RootLayout({
@@ -31,8 +35,10 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        {/* both providers wrap the whole app */}
         <Provider>
           <ReduxProvider>
+            {/* loads logged in user, then page */}
             <InitUser/>
   {children}
           </ReduxProvider>

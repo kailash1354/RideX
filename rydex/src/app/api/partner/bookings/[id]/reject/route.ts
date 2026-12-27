@@ -1,3 +1,4 @@
+// partner rejected the ride
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import axios from "axios";
@@ -8,10 +9,12 @@ export async function GET(
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        // booking id from url
         const id = (await context.params).id
         await connectDb()
         const booking = await Booking.findById(id)
 
+        // not found, or not pending anymore
         if (!booking || booking.bookingStatus !== "requested") {
             return NextResponse.json(
                 { message: "invalid" },
@@ -19,10 +22,13 @@ export async function GET(
             )
         }
 
+        // status goes requested to rejected
         booking.bookingStatus="rejected"
        
         await booking.save()
 
+ // tell user on socket right away
+ // user screen shows rejected, no refresh
  await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`,{
            event:"reject-booking",
            userId:booking.user,

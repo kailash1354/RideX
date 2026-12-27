@@ -1,3 +1,4 @@
+// partner asks again for video kyc after rejection
 import { auth } from "@/auth"
 import connectDb from "@/lib/db"
 import User from "@/models/user.model"
@@ -20,12 +21,15 @@ export async function GET() {
             )
         } 
 
+        // only rejected partner can ask again
         if(partner.videoKycStatus!=="rejected"){
         return Response.json({ message: "you can not send kyc request at this time" }
                 , { status: 400 }
             )
         }
+        // back to pending, admin will see again
         partner.videoKycStatus="pending"
+        // clear old rejection and room
         partner.videoKycRejectionReason=undefined
         partner.videoKycRoomId=undefined
         await partner.save()

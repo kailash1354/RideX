@@ -1,4 +1,5 @@
 'use client'
+// booking form, vehicle, mobile, pickup, drop
 import React, { useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowLeft, Bike, Car, CheckCircle, ChevronRight, LocateFixed, MapPin, Navigation, Phone, Truck } from 'lucide-react'
@@ -6,11 +7,13 @@ import { useRouter } from 'next/navigation'
 import { vehicleType } from '@/models/vehicle.model'
 import axios from 'axios'
 
+// fade up animation for each step
 const stepVariants = {
   hidden: { opacity: 0, y: 16 },
   visible: { opacity: 1, y: 0 }
 }
 
+// vehicle options user can pick
 const VEHICLES = [
   { id: "bike", label: "Bike", Icon: Bike, desc: "Quick & affordable" },
   { id: "auto", label: "Auto", Icon: Car, desc: "Everyday rides" },
@@ -19,6 +22,7 @@ const VEHICLES = [
   { id: "truck", label: "Truck", Icon: Truck, desc: "Heavy transport" },
 ];
 
+// one place from address search
 type Place = {
   id: string; 
   name: string; 
@@ -32,36 +36,45 @@ type Place = {
 
 function page() {
   const router = useRouter()
+  // picked vehicle, mobile, pickup and drop text
   const [vehicle, setVehicle] = useState<vehicleType>()
   const [mobile, setMobile] = useState("")
   const [pickUp, setPickUp] = useState("")
   const [drop, setDrop] = useState("")
+  // country and map points for both places
   const [pickUpCountry,setPickUpCountry]=useState("")
   const [pickUpLat,setPickUpLat]=useState<Number>()
   const [pickUpLon,setPickUpLon]=useState<Number>()
    const [dropCountry,setDropCountry]=useState("")
   const [dropLat,setDropLat]=useState<Number>()
   const [dropLon,setDropLon]=useState<Number>()
+  // locating spinner and suggestion lists
   const [locating,setLocating]=useState(false)
   const [pickUpSuggestions,setPickUpSuggestions]=useState<Place[]>([])
     const [dropSuggestions,setDropSuggestions]=useState<Place[]>([])
+  // how many of 4 things are filled
   const progress = [!!vehicle, !!(mobile.length == 10), !!pickUp, !!drop].filter(Boolean).length
+  // continue only when everything is filled
   const canContinue=!!(vehicle && mobile && pickUp && drop && pickUpLat && pickUpLon && dropLat && dropLon)
+// address suggestions while typing
 const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:string | null)=>{
   try {
+    // too short text, no search yet
     if(!q || q.trim().length<3 ){
       setResults([])
       return;
     }
+    // geoapify gives address suggestions
     const {data}=await axios.get("https://api.geoapify.com/v1/geocode/autocomplete", {
   params: {
     text: q.trim(),
     apiKey: process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY,
-    filter: "countrycode:in", // India ke liye fix
+    filter: "countrycode:in", // India only
     limit: 5
   }
 })
     console.log(data)
+    // keep only fields we need, lat lng flipped
     let results:Place[]=(data.features ?? []).map((f:any)=>({
     id:String(f.properties.osm_id),
     name:f.properties.name,
@@ -72,9 +85,11 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
   lat: f.geometry.coordinates[1],
   lng: f.geometry.coordinates[0]
     }))
+    // drop must stay in pickup country
     if(restrict){
       results=results.filter(r=>r.country==restrict)
     }
+    // show suggestions under input
     setResults(results)
   } catch (error) {
     console.log(error)
@@ -82,14 +97,19 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
   }
 }
 
+ // join place parts into one line
  const suggestion=(p:Place)=>[p.name,p.city,p.state,p.country].filter(Boolean).join(",")
  
 
+  // use my current location as pickup
   const useCurrentLocation=()=>{
+     // browser has no location support
      if(!navigator.geolocation) return;
      setLocating(true)
+     // get GPS point from browser
      navigator.geolocation.getCurrentPosition(async ({coords})=>{
        try {
+        // turn GPS point into address text
         const {data}=await axios.get("https://api.geoapify.com/v1/geocode/reverse",{
           params:{
             lat:coords.latitude,
@@ -99,6 +119,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
           }
         })
         console.log(data)
+       // fill pickup with current address
        if(data.features.length){
         const p=data.features[0].properties
         const address=[p.name,p.street,p.city,p.state,p.country].filter(Boolean).join(",")
@@ -115,6 +136,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
        }
      })
   }
+  // form card in center of page
   return (
     <div className='min-h-screen bg-zinc-100 flex items-center justify-center px-4 py-10'>
       <motion.div
@@ -123,6 +145,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="w-full max-w-md"
       >
+        {/* back button, heading, progress dots */}
         <div className='flex items-center gap-4 mb-6 px-1'>
           <motion.button
             whileTap={{ scale: 0.88 }}
@@ -136,6 +159,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
             <p className='text-zinc-400 text-xs mt-0.5'>Fill in the details below</p>
           </div>
 
+          {/* progress dots fill as form fills */}
           <div className='flex items-center gap-1.5 flex-shrink-0'>
             {
               [0, 1, 2, 3].map((d, i) => (
@@ -155,6 +179,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
           <div className='h-1 bg-zinc-900 w-[90%] m-auto' />
           <div className='p-6 space-y-7'>
 
+            {/* step 1, choose vehicle */}
             <motion.div
               variants={stepVariants}
               initial={"hidden"}
@@ -171,7 +196,9 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
               </div>
 
               <div className='grid grid-cols-2 gap-2.5'>
+                {/* vehicle cards, picked one is black */}
                 {VEHICLES.map((v, i) => {
+                  // is this vehicle picked
                   const active = vehicle == v.id
                   return (
                     <motion.div
@@ -197,6 +224,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
 
                       </div>
 
+                      {/* tick on picked vehicle */}
                       <motion.div
                         initial={{ scale: 0 }} animate={{ scale: 1 }}
                         className="absolute top-2.5 right-2.5"
@@ -211,6 +239,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
 
             <div className='h-px bg-zinc-200' />
 
+            {/* step 2, mobile number */}
             <motion.div
               variants={stepVariants}
               initial={"hidden"}
@@ -231,6 +260,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
 
                   <Phone size={14} className='text-zinc-600' />
                 </div>
+                {/* mobile input, digits only */}
                 <input
                   type="tel"
                   value={mobile}
@@ -240,6 +270,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                   maxLength={15}
                   className="flex-1 bg-transparent text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 outline-none"
                 />
+                {/* green tick at 10 digits */}
                 <AnimatePresence>
                   {mobile.length == 10 && (
                     <motion.div
@@ -258,6 +289,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
 
             <div className='h-px bg-zinc-200' />
 
+            {/* step 3, pickup and drop */}
             <motion.div
               variants={stepVariants}
               initial={"hidden"}
@@ -275,6 +307,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
 
               <div className='bg-zinc-50 border border-zinc-200 rounded-2xl overflow-visible'>
 
+                {/* pickup input with suggestions */}
                 <div className='relative z-20'>
                   <div className='flex items-center gap-3 px-4 py-3.5 focus-within:bg-white rounded-t-2xl transition-colors'>
                     <div className='flex flex-col items-center flex-shrink-0'>
@@ -282,6 +315,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                       <div className='w-px h-5 bg-zinc-300 mt-1' />
                     </div>
 
+                    {/* typing searches address suggestions */}
                     <input
                     onChange={(e)=>{
                       setPickUp(e.target.value)
@@ -291,6 +325,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                       placeholder="Pickup location"
                       className="flex-1 bg-transparent text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 outline-none"
                     />
+                    {/* use current location button */}
                     <motion.button
                      whileTap={{ scale: 0.88 }}
                      onClick={useCurrentLocation}
@@ -301,6 +336,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                     </motion.button>
 
                   </div>
+                  {/* pickup suggestions dropdown */}
                   <AnimatePresence>
                     {pickUpSuggestions?.length>0 && (
                        <motion.div
@@ -310,6 +346,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                         transition={{ duration: 0.2 }}
                         className="absolute left-0 right-0 top-full mt-1 bg-white border border-zinc-200 rounded-2xl shadow-xl max-h-28 overflow-y-auto "
                        >
+                        {/* tap suggestion, save text and map point */}
                         {pickUpSuggestions.map((p,i)=>(
                           <motion.div
                            key={p.id}
@@ -338,6 +375,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                 </div>
                 
                 <div className='h-px bg-zinc-200' />
+                {/* drop input, locked till pickup picked */}
                 <div className='relative z-10'>
                   <div className='flex items-center gap-3 px-4 py-3.5 focus-within:bg-white rounded-t-2xl transition-colors'>
                     <div className='flex flex-col items-center flex-shrink-0'>
@@ -345,6 +383,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                      
                     </div>
 
+                    {/* drop search stays in same country */}
                     <input
                     onChange={(e)=>{
                       setDrop(e.target.value)
@@ -359,6 +398,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                  <Navigation size={14} className='text-zinc-300 flex-shrink-0'/>
 
                   </div>
+                  {/* drop suggestions dropdown */}
                   <AnimatePresence>
                     {dropSuggestions?.length>0 && (
                        <motion.div
@@ -368,6 +408,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                         transition={{ duration: 0.2 }}
                         className="absolute left-0 right-0 top-full mt-1 bg-white border border-zinc-200 rounded-2xl shadow-xl max-h-52 overflow-y-auto"
                        >
+                        {/* tap suggestion, save drop and map point */}
                         {dropSuggestions.map((p,i)=>(
                           <motion.div
                            key={p.id}
@@ -400,6 +441,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
 
             </motion.div>
 
+              {/* continue button */}
               <motion.div
                variants={stepVariants} 
                initial="hidden" 
@@ -411,6 +453,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                 whileHover={canContinue ? { scale: 1.02 } : {}}
                 disabled={!canContinue}
                 onClick={()=>{
+                  // send everything to search in the URL
                   router.push(`/user/search?pickup=${encodeURIComponent(pickUp)}&drop=${encodeURIComponent(drop)}&vehicle=${vehicle}&mobile=${encodeURIComponent(mobile)}&pickuplat=${pickUpLat}&pickuplon=${pickUpLon}&droplat=${dropLat}&droplon=${dropLon}`)
                 }}
                 className="w-full h-14 rounded-2xl bg-zinc-900 hover:bg-black disabled:opacity-35 text-white font-black text-sm tracking-wide flex items-center justify-center gap-2.5 transition-colors shadow-lg disabled:shadow-none"

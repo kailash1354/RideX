@@ -1,3 +1,5 @@
+// find online vehicles near pickup
+// in: my lat/long + type, out: vehicle list
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
@@ -14,6 +16,7 @@ export async function POST(req:NextRequest) {
             )
         }
 
+        // online approved partners within 10km
         const partners=await User.find({
             role:"partner",
             isOnline:true,
@@ -22,15 +25,17 @@ export async function POST(req:NextRequest) {
                 $near:{
                     $geometry:{
                         type:"Point",
-                        coordinates:[longitude,latitude]
+                        coordinates:[longitude,latitude] // longitude first, do not flip it
                     },
-                    $maxDistance:10000
+                    $maxDistance:10000 // in meters, so this is 10km
                 }
             }
         })
 
+        // keep only ids, vehicles link by owner id
         const partnerIds=partners.map(p=>p._id)
 
+        // nobody near, send empty list not error
         if(partnerIds.length==0){
              return NextResponse.json(
                  [],
@@ -38,6 +43,7 @@ export async function POST(req:NextRequest) {
             )
         }
 
+        // their approved vehicles of chosen type
         const vehicles=await Vehicle.find({
             owner:{$in:partnerIds},
             type:vehicleType,

@@ -1,9 +1,11 @@
+// partner adds or updates his vehicle here
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle, { IVehicle } from "@/models/vehicle.model";
 import { NextRequest } from "next/server";
 
+// check number plate format, like MH12AB1234
 const VEHICLE_REGEX = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,2}[0-9]{4}$/;
 export async function POST(req: Request) {
     try {
@@ -22,6 +24,7 @@ export async function POST(req: Request) {
             )
         }
 
+        // vehicle details from form
         const { type, number, vehicleModel } = await req.json()
         if (!type || !number || !vehicleModel) {
             return Response.json({ message: "missing Required details" }
@@ -40,6 +43,7 @@ export async function POST(req: Request) {
 
 
 
+        // vehicle already there, update it and send for review again
         let vehicle = await Vehicle.findOne({ owner: user._id })
         if (vehicle) {
             vehicle.type = type
@@ -59,6 +63,7 @@ export async function POST(req: Request) {
             return Response.json(vehicle, { status: 200 })
         }
 
+ // same plate with another partner?
  const duplicate = await Vehicle.findOne({ number: vehicleNumber })
         if (duplicate) {
             return Response.json(
@@ -67,6 +72,7 @@ export async function POST(req: Request) {
             )
         }
 
+        // first time, create new vehicle
         vehicle = await Vehicle.create({
             owner:user._id,
             type,
@@ -78,6 +84,7 @@ export async function POST(req: Request) {
         if (user.partnerOnBoardingSteps < 1) {
             user.partnerOnBoardingSteps = 1
         }
+        // now he is partner, but pending approval
         user.role = "partner"
         user.partnerStatus="pending"
         await user.save()
@@ -92,6 +99,7 @@ export async function POST(req: Request) {
     }
 }
 
+// get my vehicle, to prefill form
 export async function GET(req:NextRequest){
     try {
          await connectDb()

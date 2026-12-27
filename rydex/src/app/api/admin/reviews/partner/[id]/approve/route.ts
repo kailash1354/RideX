@@ -1,3 +1,4 @@
+// admin approves a partner after checking docs
 import { auth } from "@/auth"
 import connectDb from "@/lib/db"
 import PartnerBank from "@/models/partnerBank.model"
@@ -29,6 +30,7 @@ export async function GET(
             )
         }
 
+        // already approved, do not repeat
         if(partner.partnerStatus==="approved"){
              return Response.json(
                 {message:"partner already Approved"},
@@ -39,6 +41,7 @@ export async function GET(
         const partnerDocs=await PartnerDocs.findOne({owner:partner._id})
         const partnerBank=await PartnerBank.findOne({owner:partner._id})
 
+        // docs or bank missing, cannot approve yet
         if(!partnerDocs || !partnerBank){
             return Response.json(
                 {message:"partner did not complete on boarding steps"},
@@ -46,10 +49,12 @@ export async function GET(
             )
         }
 
+        // approved, now next step is video kyc
         partner.partnerStatus="approved"
         partner.videoKycStatus="pending"
         partner.partnerOnBoardingSteps=4
         await partner.save()
+        // docs and bank also marked ok
         partnerDocs.status="approved"
         await partnerDocs.save()
         partnerBank.status="verified"

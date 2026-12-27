@@ -1,4 +1,5 @@
 'use client'
+// side panel for a live ride
 import { Bike, Car, Clock, IndianRupee, MessageCircle, Phone, Truck, User } from 'lucide-react'
 import React, { useEffect } from 'react'
 import { AnimatePresence, motion } from "motion/react"
@@ -8,12 +9,13 @@ import { useSelector } from 'react-redux'
 import { RootState } from '@/redux/store'
 import Vehicle from '@/models/vehicle.model'
 
+// pick icon by vehicle type
 const getVehicleIcon = (vehicleType?: string) => {
     switch (vehicleType?.toLowerCase()) {
         case 'bike':
             return <Bike size={18} className=" text-white" />;
         case 'auto':
-            return <Car size={18} className=" text-white" />; // You can add Auto icon if available
+            return <Car size={18} className=" text-white" />; // no auto icon yet
         case 'truck':
             return <Truck size={18} className=" text-white" />;
         case 'loading':
@@ -23,6 +25,7 @@ const getVehicleIcon = (vehicleType?: string) => {
     }
 };
 
+// all ride data comes from parent, nothing fetched here
 function PanelContent({ isActive, displayDistance, displayEta, cfg, status, booking, paymentStatus, canChat, chatOpen, onChatToggle, currentRole }: any) {
 
     console.log(booking)
@@ -30,6 +33,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
 
     return (
         <div className='flex flex-col pt-5 pb-4 gap-3'>
+            {/* eta and fare, only while ride is active */}
             {isActive && (
                 <div className='mx-5 lg:mx-6 grid grid-cols-2 gap-2'>
                     <div className='bg-zinc-50 border border-zinc-100 rounded-2xl p-4 flex items-center gap-3'>
@@ -55,6 +59,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                 </div>
             )}
 
+            {/* customer card with fare and payment status */}
             {booking?.user && (
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
@@ -79,6 +84,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                                 </div>
                             </div>
 
+                            {/* paid or pending label from parent */}
                             {booking.paymentStatus && (
                                 <div className='flex items-center gap-2 mt-1.5'>
                                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${paymentStatus.cls ?? "bg-zinc-700 text-zinc-300"}`}>{paymentStatus.label}</span>
@@ -88,8 +94,10 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                         </div>
                     </div>
 
+                    {/* call and message buttons during ride */}
                     {isActive && (
                         <div className='flex gap-2 mt-2'>
+                            {/* tap opens phone dialer */}
                             {booking.userMobileNumber && (
                                 <a
                                     href={`tel:${booking.userMobileNumber}`}
@@ -98,6 +106,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                                     <Phone size={15} /> Call
                                 </a>
                             )}
+                            {/* tap toggles chat box in parent */}
                             {canChat && (
                                 <button
                                     onClick={onChatToggle}
@@ -112,6 +121,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                 </motion.div>
             )}
 
+            {/* show chat only when allowed */}
             <AnimatePresence>
                 {chatOpen && canChat && (
                     <motion.div
@@ -129,6 +139,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                 )}
             </AnimatePresence>
 
+            {/* vehicle model and number plate */}
             {booking?.vehicle && (
                 <div className='mx-5 lg:mx-6'>
                     <div className='bg-zinc-50 border border-zinc-100 rounded-2xl p-4 flex items-center gap-3'>
@@ -146,6 +157,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                 </div>
             )}
 
+            {/* pickup and drop addresses */}
             <div className='mx-5 lg:mx-6'>
                 <div className='bg-zinc-50 border border-zinc-100 rounded-2xl overflow-hidden'>
                     <div className='flex gap-3 p-4 border-b border-zinc-100'>

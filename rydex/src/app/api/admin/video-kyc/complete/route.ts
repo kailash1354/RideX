@@ -1,3 +1,4 @@
+// admin ends video kyc - approve or reject
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -13,6 +14,7 @@ export async function POST(req: NextRequest) {
             )
         }
 
+        // admin decision after call
         const { roomId, action, reason } = await req.json()
         if (!roomId) {
             return Response.json({ message: "roomId is required" }
@@ -26,6 +28,7 @@ export async function POST(req: NextRequest) {
             )
         }
 
+        // find partner from the call room id
         const partner = await User.findOne({
             videoKycRoomId: roomId,
             role: "partner"
@@ -37,12 +40,14 @@ export async function POST(req: NextRequest) {
             )
         }
 
+        // pass, move to next step
         if (action === "approved") {
             partner.videoKycStatus = "approved"
             partner.videoKycRejectionReason = undefined
             partner.partnerOnBoardingSteps = 5
         }
 
+        // fail needs a reason
         if (action === "rejected") {
             if (!reason) {
                 return Response.json({ message: "rejection reason is required." }

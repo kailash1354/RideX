@@ -1,3 +1,4 @@
+// partner earning of last 7 days, date wise for chart
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
@@ -10,9 +11,11 @@ export async function GET() {
         await connectDb()
          const session=await auth()
          const driver=await User.findOne({email:session?.user?.email})
+        // start date, 7 days back
         const sevenDaysAgo=new Date()
         sevenDaysAgo.setDate(sevenDaysAgo.getDate()-7)
 
+        // only paid bookings of this driver
         const bookings=await Booking.find({
          driver:driver._id,
           paymentStatus:"paid",
@@ -21,6 +24,7 @@ export async function GET() {
 
        let earningMap:Record<string,number>={}
 
+       // add each ride money into its date
        bookings.forEach(b => {
         const date=new Date(b.createdAt).toLocaleDateString("en-IN",{
             day:"2-digit",
@@ -37,6 +41,7 @@ export async function GET() {
        });
 
 
+       // map to list, chart needs array
        const earnings=Object.entries(earningMap).map(([date,earnings])=>(
         {
             date,earnings

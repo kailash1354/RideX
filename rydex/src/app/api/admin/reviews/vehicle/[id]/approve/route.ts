@@ -1,3 +1,4 @@
+// admin approves the vehicle and its pricing
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -27,10 +28,12 @@ export async function GET(
             )
         }
 
+        // admin said yes, vehicle can take rides
         vehicle.status="approved"
         vehicle.rejectionReason=undefined
         await vehicle.save()
 
+        // move owner to final step too
         const partner=await User.findById(vehicle.owner)
         if(!partner){
              return Response.json(
@@ -38,6 +41,7 @@ export async function GET(
                 {status:400}
             )
         }
+        // last onboarding step done
         partner.partnerOnBoardingSteps=7
         await partner.save()
          return Response.json(

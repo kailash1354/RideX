@@ -1,17 +1,21 @@
 'use client'
+// screen after the ride ends, fare and payment status
 import { IBooking, PaymentStatus } from '@/models/booking.model'
 import React from 'react'
 import { motion } from "motion/react"
 import { CheckCircle, CheckCircle2, IndianRupee, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
+// badge color by payment status
 const PAYMENT_BADGE: Record<any, { label: string; cls: string }> = {
     pending: { label: "Pending", cls: "bg-amber-100 text-amber-700" },
     paid: { label: "Paid", cls: "bg-emerald-100 text-emerald-700" },
     cash: { label: "Cash", cls: "bg-zinc-100 text-zinc-700" },
     failed: { label: "Failed", cls: "bg-red-100 text-red-700" },
 };
+// booking data and who is seeing this
 function CompletedScreen({ booking, role }: { booking:any, role: string }) {
+    // same screen for driver and user, text changes by role
     const router=useRouter()
     return (
         <motion.div
@@ -19,6 +23,7 @@ function CompletedScreen({ booking, role }: { booking:any, role: string }) {
             className="h-screen w-full bg-zinc-950 flex flex-col overflow-y-auto"
         >
             <div className='flex-1 flex flex-col items-center justify-center px-6 py-12'>
+                {/* big green tick */}
                 <motion.div
                     initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
                     transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
@@ -36,9 +41,11 @@ function CompletedScreen({ booking, role }: { booking:any, role: string }) {
                     transition={{ delay: 0.2, duration: 0.5 }}
                     className="w-full max-w-sm"
                 >
+                    {/* trip complete heading, text by role */}
                     <p className='text-zinc-400 text-xs uppercase tracking-[0.25em] font-semibold text-center mb-2'>Trip Complete</p>
                     <h1 className='text-white text-3xl font-black text-center mb-1'>Ride Completed !</h1>
                     <p className='text-zinc-500 text-sm text-center mb-8'>{role == "driver" ? "You have successfully dropped the customer." : "You have successfully dropped by driver"}</p>
+                    {/* fare collected card */}
                     <div className='bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-3'>
                         <p className='text-zinc-500 text-[10px] uppercase tracking-widest font-semibold mb-1 text-center'>
                        Fare Collected
@@ -46,6 +53,7 @@ function CompletedScreen({ booking, role }: { booking:any, role: string }) {
                         <p className='text-white text-5xl font-black flex items-center justify-center gap-1 mb-4'>
                             <IndianRupee size={30} strokeWidth={2.5}/> {booking.fare}
                         </p>
+                        {/* payment status badge */}
                         <div
                         className='flex items-center justify-between text-xs border-t border-zinc-800 pt-3'
                         >
@@ -57,6 +65,7 @@ function CompletedScreen({ booking, role }: { booking:any, role: string }) {
                         </div>
                     </div>
 
+{/* customer name, if present */}
 {booking?.user && (
     <div className='bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center gap-3 mb-3'>
      <div className='w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center flex-shrink-0'>
@@ -70,6 +79,7 @@ function CompletedScreen({ booking, role }: { booking:any, role: string }) {
     </div>
 )}
 
+{/* back to home button */}
 <button  onClick={() => router.push("/")}
             className="w-full border border-zinc-700 text-zinc-400 py-3.5 rounded-2xl text-sm font-semibold hover:bg-zinc-900 transition-colors">
     Back To Home

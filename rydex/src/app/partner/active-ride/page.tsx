@@ -1,4 +1,5 @@
 'use client'
+// partner's live ride - map, pickup OTP starts, drop OTP ends
 import { BookingStatus, IBooking, PaymentStatus } from '@/models/booking.model'
 import axios from 'axios'
 import React, { useEffect, useState } from 'react'
@@ -6,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { ArrowRight, Car, ChevronUp, KeyRound, MapPin, Navigation, Zap } from 'lucide-react'
 
 import dynamic from 'next/dynamic'
+// map needs browser, so load it with ssr off
 const LiveRideMap=dynamic(() => import("@/components/LiveRideMap"), { ssr: false })
 
 import PanelContent from '@/components/PanelContent'
@@ -14,6 +16,7 @@ import CompletedScreen from '@/components/CompletedScreen'
 import { useRouter } from 'next/navigation'
 
 
+// many booking statuses mapped to 3 map modes
 const MAP_STATUS: Record<BookingStatus, "arriving" | "ongoing" | "completed"> = {
     idle: "arriving",
     requested: "arriving",
@@ -26,6 +29,7 @@ const MAP_STATUS: Record<BookingStatus, "arriving" | "ongoing" | "completed"> = 
     expired: "completed",
 };
 
+// words + dot colour driver sees for each ride status
 const STATUS_LABEL: Record<BookingStatus, { label: string; sublabel: string; dot: string }> = {
     idle: { label: "Awaiting Confirmation", sublabel: "Booking is being processed", dot: "bg-amber-400" },
     requested: { label: "Awaiting Confirmation", sublabel: "Booking is being processed", dot: "bg-amber-400" },
@@ -39,6 +43,7 @@ const STATUS_LABEL: Record<BookingStatus, { label: string; sublabel: string; dot
 };
 
 
+// small payment pill - pending, paid, cash or failed
 const PAYMENT_BADGE: Record<PaymentStatus, { label: string; cls: string }> = {
     pending: { label: "Pending", cls: "bg-amber-100 text-amber-700" },
     paid: { label: "Paid", cls: "bg-emerald-100 text-emerald-700" },
@@ -47,21 +52,27 @@ const PAYMENT_BADGE: Record<PaymentStatus, { label: string; cls: string }> = {
 };
 
 function page() {
+    // the one ride driver is doing right now
     const [booking, setBooking] = useState<IBooking | null>(null)
     const [loading, setLoading] = useState(false)
+    // three pins on map - driver, pickup, drop
     const [driverPos, setDriverPos] = useState<[number, number] | null>(null)
     const [pickUpPos, setPickUpPos] = useState<[number, number] | null>(null)
     const [dropPos, setDropPos] = useState<[number, number] | null>(null)
+    // distance + time, map keeps updating these
     const [distanceToPickUp, setDistanceToPickUp] = useState(0)
     const [distanceToDrop, setDistanceToDrop] = useState(0)
     const [etaToPickUp, setEtaToPickUp] = useState(0)
     const [etaToDrop, setEtaToDrop] = useState(0)
+    // local copy of ride status, drives which button shows
     const [status, setStatus] = useState("")
+    // chat panel + mobile sheet open or closed
     const [chatOpen, setChatOpen] = useState(false)
     const [expanded, setExpanded] = useState(false)
       
     /* pickup OTP */
 
+    // otpMode = otp box open, otp = what driver typed
     const [otpMode, setOtpMode] = useState(false);
     const [otp, setOtp] = useState("");
     const [loadingOtp, setLoadingOtp] = useState(false);
@@ -69,20 +80,24 @@ function page() {
     const [otpError, setOtpError] = useState("");
 
     /* Drop OTP */
+    // same idea at drop, separate so they don't mix
     const [dropOtpMode, setDropOtpMode] = useState(false);
     const [dropOtp, setDropOtp] = useState("");
     const [loadingDropOtp, setLoadingDropOtp] = useState(false);
     const [dropOtpError, setDropOtpError] = useState("");
  const router=useRouter()
+    // reached pickup - send OTP to customer, enter it here
     const handleSendPickUpOtp = async () => {
         try {
             const { data } = await axios.post("/api/partner/bookings/otp/pickup/send", { bookingId: booking?._id })
             console.log(data)
+            // otp sent, now show the box to type it
             setOtpMode(true)
         } catch (error: any) {
             console.log(error.response.data.message)
         }
     }
+    // reached drop - same flow, otp goes to customer
     const handleSendDropOtp = async () => {
         try {
             const { data } = await axios.post("/api/partner/bookings/otp/drop/send", { bookingId: booking?._id })
@@ -91,10 +106,12 @@ function page() {
             console.log(error)
         }
     }
+    // correct OTP starts the ride
     const handleVerifyPickUpOtp = async () => {
         setLoadingOtp(true)
         try {
             const { data } = await axios.post("/api/partner/bookings/otp/pickup/verify", { bookingId: booking?._id, otp })
+           // server said ok - close box, ride is started now
            setOtpVerified(true)
            setLoadingOtp(false)
            setOtpMode(false)
@@ -103,9 +120,11 @@ function page() {
         } catch (error:any) {
             console.log(error)
               setLoadingOtp(false)
+            // wrong otp - keep box open, show why
             setOtpError(error.response.data.message ?? "Verification failed")
         }
     }
+    // drop OTP verified means ride completed
     const handleVerifyDropOtp = async () => {
         setLoadingDropOtp(true)
         try {
@@ -117,10 +136,12 @@ function page() {
         } catch (error:any) {
             console.log(error)
               setLoadingDropOtp(false)
+            // wrong drop otp, ride stays started
             setDropOtpError(error.response.data.message ?? "Verification failed")
         }
     }
 
+    // load my active ride; coords come [lng, lat], map wants [lat, lng]
     useEffect(() => {
         async function fetch() {
             setLoading(true)
@@ -128,6 +149,7 @@ function page() {
                 const { data } = await axios.get("/api/partner/my-active")
 
 
+                // no ride assigned right now
                 if(!data){
                     setLoading(false)
                     setBooking(null)
@@ -148,10 +170,12 @@ function page() {
         fetch()
     }, [])
 
+    // open / close chat with customer
     const onChatToggle = () => {
         setChatOpen(prev => !prev)
     }
 
+    // watch driver location, keep sending it on socket
     useEffect(() => {
         if (!navigator.geolocation) return;
 
@@ -160,6 +184,7 @@ function page() {
             const lat = pos.coords.latitude
             const lon = pos.coords.longitude
             setDriverPos([lat, lon])
+            // customer sees driver moving live from this
             socket.emit("driver-location-update", {
                 bookingId: booking?._id, latitude: lat, longitude: lon, status: status
             })
@@ -172,14 +197,17 @@ function page() {
 
         )
 
+        // stop gps watch when leaving page
         return () => { navigator.geolocation.clearWatch(watchId) }
     }, [booking?._id])
 
+    // join this ride's socket room for location updates
     useEffect(() => {
 
         if (!booking?._id) return;
         const socket = getSocket()
         socket.emit("join-ride", booking?._id)
+        // location coming back on socket, move driver pin
         socket.on("driver-location", ({ latitude, longitude }) => {
             setDriverPos([latitude, longitude])
         })
@@ -188,6 +216,7 @@ function page() {
             socket.off("driver-location")
         }
     }, [booking?._id])
+    // still fetching ride, show spinner only
     if (loading) {
         return (
             <div className='h-screen w-full bg-zinc-950 flex items-center justify-center'>
@@ -198,6 +227,7 @@ function page() {
             </div>)
     }
 
+    // nothing assigned, plain message screen
     if(booking==null ){
       
         return (<div className='bg-black w-full h-screen flex justify-center items-center text-[20px] text-white'>
@@ -205,27 +235,34 @@ function page() {
         </div>)
     }
 
+    // ride done - swap whole page for completed screen
     if(status==="completed" && booking){
         return (
             <CompletedScreen booking={booking} role='driver'/>
         )
     }
 
+    // pick label/dot for current status, confirmed as fallback
     const cfg = STATUS_LABEL[booking?.bookingStatus! ?? "confirmed"]
     const isActive = ["confirmed", "started"].includes(status)
+    // chat only before ride starts
     const canChat = booking?.bookingStatus === "confirmed"
+    // confirmed = time to pickup, started = time to drop
     const displayEta = status === "confirmed" ? etaToPickUp : etaToDrop
     const displayDistance = status === "confirmed" ? distanceToPickUp : distanceToDrop
     const paymentStatus = PAYMENT_BADGE[booking?.paymentStatus! ?? "pending"]
+    // same panel data used on desktop and mobile
     const panelProps = { isActive, displayDistance, displayEta, cfg, status, booking, paymentStatus, canChat, chatOpen, onChatToggle, currentRole: "driver" }
     return (
         <div className='h-screen w-full bg-zinc-100 flex flex-col lg:flex-row overflow-hidden'>
             <div className='relative flex-1 h-full z-0'>
+                {/* live map, full screen behind panel */}
                 <LiveRideMap
                     driverLocation={driverPos}
                     pickUpLocation={pickUpPos}
                     dropLocation={dropPos}
                     mapStatus={MAP_STATUS[booking?.bookingStatus!]}
+                    // map sends distance/eta back up here
                     onStats={({ distanceToPickUp, etaToPickUp, distanceToDrop, etaToDrop }) => {
                         setDistanceToPickUp(distanceToPickUp)
                         setEtaToPickUp(etaToPickUp)
@@ -240,6 +277,7 @@ function page() {
                     transition={{ delay: 0.3, duration: 0.5 }}
                     className="absolute top-4 left-1/2 -translate-x-1/2 z-[500] pointer-events-none"
                 >
+                    {/* status pill floating on map */}
                     <div className='flex items-center gap-2 bg-white/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg border border-zinc-100'>
                         <span className={`w-2 h-2 rounded-full ${cfg.dot} animate-pulse`} />
                         <span className='text-xs font-semibold tracking-wide text-zinc-900'>{cfg.label}</span>
@@ -257,6 +295,7 @@ function page() {
                 transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                 className="hidden lg:flex w-[420px] xl:w-[460px] bg-white border-l border-zinc-100 flex-col overflow-hidden"
             >
+                {/* desktop side panel header + eta */}
                 <div className='bg-zinc-950 px-6 py-5 flex-shrink-0'>
                     <p className='text-zinc-500 text-[10px] tracking-[0.2em] uppercase font-semibold mb-1'>Driver Panel</p>
 
@@ -273,9 +312,11 @@ function page() {
                 </div>
                 <div className='flex-1 flex flex-col overflow-hidden'>
                     <div className='flex-1 overflow-y-auto scrollbar-hide'>
+                        {/* customer, addresses, fare, chat */}
                         <PanelContent {...panelProps} />
                     </div>
 
+  {/* bottom button swaps: arrived -> pickup otp -> dropped -> drop otp */}
   <div className='flex-shrink-0 border-t border-zinc-100 bg-white px-5 py-4'>
                         <AnimatePresence mode='wait'>
                             {status === "confirmed" && !otpMode && !otpVerified  && (
@@ -419,6 +460,7 @@ function page() {
             <div className='lg:hidden fixed bottom-0 left-0 right-0 z-20 pointer-events-none'>
                 <motion.div
                     className="bg-white rounded-t-3xl shadow-2xl pointer-events-auto overflow-hidden flex flex-col"
+                    // tap header to expand sheet, else small strip
                     animate={{ height: expanded ? "82vh" : 142 }}
                     transition={{ type: "spring", stiffness: 320, damping: 38 }}
                 >
@@ -461,10 +503,12 @@ function page() {
                     </div>
 
                     <div className='flex-1 overflow-y-auto min-h-0'>
+                        {/* same panel, inside mobile sheet */}
                         <PanelContent {...panelProps} />
                     </div>
 
 
+                    {/* same arrived / otp / dropped buttons on mobile */}
                     <div className='flex-shrink-0 border-t border-zinc-100 bg-white px-5 py-4'>
                         <AnimatePresence mode='wait'>
                             {status === "confirmed" && !otpMode && !otpVerified  && (

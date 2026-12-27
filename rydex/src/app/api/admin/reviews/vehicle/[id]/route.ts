@@ -1,3 +1,4 @@
+// admin sees one vehicle for review
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Vehicle from "@/models/vehicle.model";
@@ -17,6 +18,7 @@ export async function GET(
 
         await connectDb()
         const vehicleId=(await context.params).id
+        // owner details too, for admin screen
         const vehicle=await Vehicle.findById(vehicleId).populate("owner")
 
         if(!vehicle){

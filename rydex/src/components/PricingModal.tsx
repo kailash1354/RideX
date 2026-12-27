@@ -1,4 +1,5 @@
 'use client'
+// partner sets vehicle price and photo here
 import { IVehicle } from '@/models/vehicle.model'
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
@@ -6,6 +7,7 @@ import { ImagePlus, IndianRupee } from 'lucide-react'
 import { img } from 'motion/react-client'
 import axios from 'axios'
 import { useRouter } from 'next/navigation'
+// open state, close fn, saved vehicle data
 type PropsType = {
     open: boolean,
     onClose: () => void,
@@ -13,13 +15,16 @@ type PropsType = {
 }
 
 function PricingModal({ open, onClose, data }: PropsType) {
+    // photo file and its preview
     const [image,setImage]=useState<File | null>(null)
     const [preview,setPreview]=useState<string | null>( null)
+   // base fare, per km price, waiting charge
    const [baseFare,setBaseFare]=useState("")
     const [pricePerKM,setPricePerKM]=useState("")
     const [waitingCharge,setWaitingCharge]=useState("")
     const [loading,setLoading]=useState(false)
     const router=useRouter()
+    // fill the form if pricing already exists
     useEffect(()=>{
   if(data){
     setPreview(data?.imageUrl || null)
@@ -28,26 +33,32 @@ function PricingModal({ open, onClose, data }: PropsType) {
       setWaitingCharge(data.waitingCharge?.toString() || "")
   }
     },[data])
+    // save pricing on submit
     const handleSubmit=async ()=>{
         setLoading(true)
         try {
+            // photo too, so FormData, not JSON
             const formData=new FormData()
             formData.append("baseFare",baseFare)
             formData.append("waitingCharge",waitingCharge)
             formData.append("pricePerKM",pricePerKM)
+            // photo only if partner picked a new one
             if(image){
               formData.append("image",image)  
             }
 
+            // send pricing and photo to backend
             const {data}=await axios.post("/api/partner/onboarding/pricing",formData)
             console.log(data)
             setLoading(false)
+            // saved, close the modal
             onClose()
         } catch (error:any) {
             console.log(error.response.data.message ?? error)
             setLoading(false)
         }
     }
+    // modal shows only when open
     return (
         <AnimatePresence>
             {open && (
@@ -63,10 +74,12 @@ function PricingModal({ open, onClose, data }: PropsType) {
             className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden"
                     >
 
+                        {/* modal heading */}
                         <div className='p-6 border-b'>
                             <h2 className='text-xl font-bold'>Pricing and Vehicle Image </h2>
                         </div>
 
+                        {/* photo upload box */}
                         <div className='p-6 space-y-6'>
                             <label htmlFor='imageLabel' className='relative h-44 border-2 border-dashed rounded-2xl flex items-center justify-center cursor-pointer'>
                                {!preview ?(
@@ -74,6 +87,7 @@ function PricingModal({ open, onClose, data }: PropsType) {
                                     <img src={preview} className='absolute inset-0 w-full h-full object-cover rounded-2xl'/>  
                                )}
 
+                               {/* preview shows as soon as photo is picked */}
                                <input 
                                type='file' 
                                accept='image/*' 
@@ -87,6 +101,7 @@ function PricingModal({ open, onClose, data }: PropsType) {
                                }}/>
                             </label>
 
+{/* three price inputs */}
 <div>
     <p className='text-sm font-semibold mb-1'>Base Fare</p>
     <div className='flex items-center gap-2 border rounded-xl px-4 py-3 bg-white'>
@@ -113,6 +128,7 @@ function PricingModal({ open, onClose, data }: PropsType) {
 
                         </div>
 
+                        {/* cancel and save buttons */}
                         <div className='p-6 border-t flex gap-3'>
                             <button className='flex-1 border rounded-xl py-2' onClick={onClose}>Cancel</button>
                             <button 

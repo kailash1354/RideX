@@ -1,3 +1,4 @@
+// partner bank details for payout
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import PartnerBank from "@/models/partnerBank.model";
@@ -21,6 +22,7 @@ export async function POST(req:NextRequest) {
             )
         } 
 
+        // bank details from form, upi optional
         const {accountHolder,accountNumber,upi,ifsc,mobileNumber}=await req.json()
        if(!accountHolder || !accountNumber || !ifsc || !mobileNumber){
              return Response.json({ message: "send all bank details" }
@@ -28,6 +30,7 @@ export async function POST(req:NextRequest) {
             )
        }
 
+       // upsert - update if there, else create new
        const partnerBank=await PartnerBank.findOneAndUpdate(
         {owner:user._id},
         {
@@ -40,6 +43,7 @@ export async function POST(req:NextRequest) {
         {upsert:true,new:true}
     )
 
+    // mobile also saved on user profile
     user.mobileNumber=mobileNumber
     
         user.partnerOnBoardingSteps=3
@@ -60,6 +64,7 @@ export async function POST(req:NextRequest) {
 }
 
 
+// get saved bank details for form
 export async function GET(req:NextRequest) {
     try {
          await connectDb()

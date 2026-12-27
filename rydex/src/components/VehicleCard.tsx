@@ -1,9 +1,11 @@
 'use client'
+// one vehicle card with fare
 import { vehicleType } from '@/models/vehicle.model'
 import React from 'react'
 import { motion } from "motion/react"
 import { ArrowRight, Bike, Car, Clock, Gauge, IndianRupee, Star, Truck } from 'lucide-react';
 
+// icon and label for each vehicle type
 const TYPE_CONFIG = {
     bike: { label: "Bike", Icon: Bike },
     auto: { label: "Auto", Icon: Car },
@@ -28,8 +30,11 @@ const TYPE_CONFIG = {
 
 }
 function VehicleCard({ vehicle, distance,onBook }: { vehicle: IVehicle, distance: number | undefined,onBook:()=>void }) {
+    // pick icon/label from vehicle type
     const { Icon, label } = TYPE_CONFIG[vehicle.type]
+    // estimated fare = base fare + per km rate x distance
     let estimated:number=0
+    // no distance yet, fare stays zero
     if(vehicle.baseFare && vehicle.pricePerKM && distance){
 estimated=Math.round(vehicle.baseFare +vehicle.pricePerKM*distance)
     }
@@ -43,6 +48,7 @@ estimated=Math.round(vehicle.baseFare +vehicle.pricePerKM*distance)
             className="relative bg-white border border-zinc-200 rounded-3xl overflow-hidden flex flex-col group cursor-default"
             style={{ boxShadow: "0 2px 16px rgba(0,0,0,0.06)" }}
         >
+            {/* vehicle photo with type and rating badges */}
             <div className='relative h-48 bg-zinc-50 flex items-center justify-center overflow-hidden'>
                 <div
                     className="absolute inset-0 opacity-[0.04]"
@@ -72,6 +78,7 @@ estimated=Math.round(vehicle.baseFare +vehicle.pricePerKM*distance)
 
             <div className='h-px bg-zinc-100' />
 
+            {/* model, number plate and prices */}
             <div className='flex flex-col flex-1 p-5 gap-4'>
                 <div className='flex items-start justify-between gap-3'>
                     <div className='min-w-0'>
@@ -85,6 +92,7 @@ estimated=Math.round(vehicle.baseFare +vehicle.pricePerKM*distance)
                     </div>
                 </div>
 
+                {/* per km and waiting charges */}
                 <div className='grid grid-cols-2 gap-2'>
                   <div className='bg-zinc-50 border border-zinc-100 rounded-2xl px-3.5 py-3'>
                      <div className='flex items-center gap-1.5 mb-1'>
@@ -109,9 +117,11 @@ estimated=Math.round(vehicle.baseFare +vehicle.pricePerKM*distance)
 
                 </div>
               
+              {/* estimated fare and book button */}
               <div className='flex items-end justify-between pt-3 border-t border-zinc-100'>
                <div>
                 <p className='text-zinc-400 text-[9px] uppercase tracking-widest font-bold mb-0.5'>Est. Fare</p>
+                {/* key change re-runs fare animation */}
                 <motion.div
                  key={estimated}
               initial={{ opacity: 0, y: 5 }}

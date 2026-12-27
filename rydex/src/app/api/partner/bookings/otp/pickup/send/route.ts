@@ -1,3 +1,4 @@
+// send pickup otp to user email
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
@@ -6,7 +7,9 @@ import { NextRequest, NextResponse } from "next/server";
 export async function POST(req:NextRequest) {
     try {
         await connectDb()
+        // booking id from partner screen
         const {bookingId}=await req.json()
+        // need user too, for his email
         const booking=await Booking.findById(bookingId).populate("user")
         if(!booking){
             return NextResponse.json(
@@ -15,13 +18,16 @@ export async function POST(req:NextRequest) {
             )
         }
 
+        // 4 digit otp, valid for 5 minutes
         const otp=Math.floor(1000+Math.random()*9000).toString()
+        // save otp so verify can match it
         booking.pickUpOtp=otp
         booking.pickUpOtpExpires=new Date(Date.now()+5*60*1000)
         await booking.save()
 
+        // mail otp to user, not partner
         if(booking.user.email){
-            await sendMail(booking.user.email,"Your Pickup OTP - RideX", 
+            await sendMail(booking.user.email,"Your Pickup OTP - RYDEX", 
                 `
         <div style="font-family:sans-serif;padding:20px">
           <h2>Ride OTP</h2>
@@ -36,7 +42,7 @@ export async function POST(req:NextRequest) {
 
           <br/>
 
-          <b>RideX</b>
+          <b>RYDEX</b>
         </div>
         `)
         }

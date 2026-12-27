@@ -1,4 +1,5 @@
 'use client'
+// admin checks vehicle photo, details and pricing
 import { IUser } from '@/models/user.model'
 import { vehicleType } from '@/models/vehicle.model'
 import axios from 'axios'
@@ -8,6 +9,7 @@ import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { img } from 'motion/react-client'
 import AnimatedCard from '@/components/AnimatedCard'
+// vehicle + owner + pricing from api
 interface IVehicle {
     owner: IUser
     type: vehicleType,
@@ -25,15 +27,18 @@ interface IVehicle {
 
 }
 function page() {
+    // vehicle id from url
     const { id } = useParams()
     const [data, setData] = useState<IVehicle>()
     const router = useRouter()
+    // confirm popups + reject reason
     const [showApprove, setShowApprove] = useState(false)
     const [showReject, setShowReject] = useState(false)
     const [rejectionReason, setRejectionReason] = useState("")
     const [approveLoading, setApproveLoading] = useState(false)
     const [rejectLoading, setRejectLoading] = useState(false)
     const [loading,setLoading]=useState()
+    // load vehicle by id from URL
     useEffect(() => {
         const load = async () => {
             try {
@@ -47,6 +52,7 @@ function page() {
     }, [id])
 
     
+    // loading screen while fetching
     if (loading) {
         return (
             <div className="min-h-screen grid place-items-center text-gray-500">
@@ -55,6 +61,7 @@ function page() {
         )
     }
 
+    // approved vehicle is ready for rides
     const handleApprove=async ()=>{
         setApproveLoading(true)
 try {
@@ -67,6 +74,7 @@ try {
      setApproveLoading(false)
 }
     }
+     // send reject with reason
      const handleReject=async ()=>{
       setRejectLoading(true)
 try {
@@ -84,6 +92,7 @@ try {
 
     return (
         <div className='min-h-screen bg-gray-50'>
+            {/* owner name, email, status badge */}
             <div className='sticky top-0 z-40 backdrop-blur-xl bg-white/70 border-b'>
                 <div className='max-w-7xl mx-auto px-4 h-16 flex items-center gap-4'>
                     <button className='w-10 h-10 rounded-full border flex items-center justify-center hover:bg-gray-100 transition' onClick={() => router.back()}>
@@ -120,6 +129,7 @@ try {
                     animate={{ opacity: 1, y: 0 }}
                     className="rounded-3xl overflow-hidden shadow-xl bg-white"
                 >
+                    {/* vehicle photo, or empty box if none */}
                     {data?.imageUrl ? (
                         <img src={data.imageUrl} alt="vehicle" className='w-full h-[450px] object-cover' />
                     ) : (
@@ -131,6 +141,7 @@ try {
                     }
                 </motion.div>
                 <div className='space-y-8'>
+                    {/* type, number, model */}
                     <AnimatedCard title={"Vehicle Details"} icon={<Truck size={18} />}>
                         <div className='flex justify-between text-sm'>
                             <span className='text-gray-500'>Vehicle Type</span>
@@ -146,6 +157,7 @@ try {
                             <span className='font-semibold'>{data?.vehicleModel || "-"}</span>
                         </div>
                     </AnimatedCard>
+                    {/* base fare, per km, waiting charge */}
                     <AnimatedCard title={"Pricing Configuration"} icon={<IndianRupee size={18} />}>
                         <div className='flex justify-between text-sm'>
                             <span className='text-gray-500'>Base Fare</span>
@@ -162,6 +174,7 @@ try {
                         </div>
                     </AnimatedCard>
 
+                    {/* decision buttons only while pending */}
                     {data?.status == "pending" && (
                         <motion.div
                             initial={{ opacity: 0, y: 30 }}
@@ -180,6 +193,7 @@ try {
 
                                 <button
                                     className='py-3 rounded-2xl bg-linear-to-r from-black to-gray-800 text-white font-semibold hover:opacity-90 transition'
+                                    // confirm popup first
                                     onClick={() => setShowApprove(true)}
                                 >Approve
                                 </button>
@@ -197,6 +211,7 @@ try {
             </main>
 
             <AnimatePresence>
+                {/* approve confirm popup */}
                 {showApprove && (
                     <motion.div
                         className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center px-4"
@@ -225,6 +240,7 @@ try {
             </AnimatePresence>
 
             <AnimatePresence>
+                {/* reject popup with reason box */}
                 {showReject && (
                     <motion.div
                         className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center px-4"

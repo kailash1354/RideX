@@ -1,3 +1,4 @@
+// ask Gemini for 3 quick replies
 import connectDb from "@/lib/db";
 import ChatMessage from "@/models/chatMessage.model";
 import axios from "axios";
@@ -8,8 +9,11 @@ const geminiUrl=process.env.GEMINI_API_URL!
 export async function POST(req:NextRequest) {
     try {
         await connectDb()
+        // last chat message + who is replying
         const {lastMessage,role}=await req.json()
     
+        // prompt asks Gemini for 3 replies in JSON
+        // send role, replies change by role
         const prompt=`You are an AI reply suggestion system for a vehicle booking chat app.
 
 Generate short, smart, human-like quick reply suggestions based on:
@@ -38,6 +42,7 @@ Input:
 ROLE:${role}
 RECENT_MESSAGE: ${lastMessage}`
 
+        // actual call to Gemini api
         const response=await axios.post(geminiUrl,{
     "contents": [
       {
@@ -50,6 +55,7 @@ RECENT_MESSAGE: ${lastMessage}`
     ]
   })
 
+  // take only the text from Gemini reply
   const suggestions=response.data.candidates[0].content.parts[0].text
 
    return NextResponse.json(
@@ -58,6 +64,7 @@ RECENT_MESSAGE: ${lastMessage}`
         )
        
     } catch (error) {
+        // Gemini failed, no fallback, just error
         console.log(error)
           return NextResponse.json(
             {message:`get ai suggestions  error ${error}`},

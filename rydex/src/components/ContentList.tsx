@@ -1,14 +1,18 @@
 'use client'
+// admin list of pending reviews
 import React from 'react'
 import { motion } from "motion/react"
 import { ArrowRight, CheckCircle2, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import axios from 'axios'
 function ContentList({ data, type }: any) {
+    // type decides partner, vehicle or kyc queue
     const router = useRouter()
     console.log(data)
+// start video kyc, then reload list
 const handleStartVideoKyc=async (id:any)=>{
     try {
+        // ask server to create kyc room for this partner
         const result=await axios.get(`/api/admin/video-kyc/start/${id}`)
         window.location.reload()
     } catch (error) {
@@ -18,6 +22,7 @@ const handleStartVideoKyc=async (id:any)=>{
 
 
 
+    // nothing pending, show this message
     if (data?.length === 0) {
         return (
             <motion.div
@@ -46,7 +51,9 @@ const handleStartVideoKyc=async (id:any)=>{
                 <p className='text-xs text-gray-400'>{data.length} items</p>
             </div>
 
+            {/* one row per pending item */}
             {data.map((item: any, index: number) => {
+                // vehicle items carry owner details inside
                 const name = item.name || item.owner.name
                 const email = item.email || item.owner.email
 
@@ -68,7 +75,7 @@ const handleStartVideoKyc=async (id:any)=>{
                         </div>
 
                         <div className='shrink-0'>
-
+                            {/* button changes with kyc status */}
                             {item.videoKycStatus === "pending" ? (
                                 <motion.button
                                     whileTap={{ scale: 0.96 }}
@@ -90,6 +97,7 @@ const handleStartVideoKyc=async (id:any)=>{
                                     whileTap={{ scale: 0.96 }}
                                     className="flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-sm font-semibold transition-colors"
                                     onClick={() => {
+                                        // open review page for this item type
                                         type == "partner" ? router.push(`/admin/reviews/partner/${item._id}`) : router.push(`/admin/reviews/vehicle/${item._id}`)
                                     }}
                                 >

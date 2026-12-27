@@ -1,3 +1,4 @@
+// partner bank details for his payment
 import mongoose from "mongoose"
 
 export interface IPartnerBank{
@@ -15,6 +16,7 @@ export interface IPartnerBank{
 
 const partnerBankSchema=new mongoose.Schema<IPartnerBank>({
 
+    // partner who will get the payout
     owner:{
         type:mongoose.Schema.Types.ObjectId,
         ref:"User",
@@ -24,6 +26,7 @@ const partnerBankSchema=new mongoose.Schema<IPartnerBank>({
         type:String,
         required:true
     },
+    // one account number only once
     accountNumber:{
         type:String,
         required:true,
@@ -32,10 +35,13 @@ const partnerBankSchema=new mongoose.Schema<IPartnerBank>({
      ifsc:{
         type:String,
         required:true,
+        // always save ifsc in capital letters
         uppercase:true
     },
+    // upi is extra, bank details are main
     upi:String,
    
+   // added first, verified later
    status:{
     type:String,
     enum:["not_added","added","verified"],

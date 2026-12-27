@@ -1,3 +1,4 @@
+// register new user, send otp on email
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import User from "@/models/user.model";
@@ -8,6 +9,7 @@ export async function POST(req: NextRequest) {
     try {
         const { name, email, password } = await req.json()
         await connectDb()
+        // email already registered?
         let user = await User.findOne({ email })
         if (user && user.isEmailVerified) {
             return NextResponse.json(
@@ -15,6 +17,7 @@ export async function POST(req: NextRequest) {
                 { status: 400 }
             )
         }
+        // 6 digit otp, valid for 10 minutes
         const otp=Math.floor(100000+Math.random()*900000).toString()
         const otpExpiresAt=new Date(Date.now()+10*60*1000)
 
@@ -28,7 +31,9 @@ export async function POST(req: NextRequest) {
 
 
 
+        // never save plain password, hash it first
         const hashedPassword = await bcrypt.hash(password, 10)
+        // old unverified user, update and resend otp
         if(user && !user.isEmailVerified){
             user.name=name,
             user.password=hashedPassword,
@@ -43,6 +48,7 @@ export async function POST(req: NextRequest) {
         }
 
 
+        // mail otp, user verifies next
         await sendMail(
             email,
             "Your OTP for Email Verification",

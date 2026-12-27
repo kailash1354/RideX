@@ -1,3 +1,4 @@
+// new ride requests waiting for partner reply
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
@@ -8,12 +9,14 @@ export async function GET(req:NextRequest) {
     try {
          await connectDb()
         const session = await auth()
+        // no login, no data
         if (!session || !session.user?.email) {
             return NextResponse.json({ message: "unauthorized" }
                 , { status: 400 }
             )
         }
 
+        // get partner record from email
         const partner = await User.findOne({ email: session.user.email })
         if (!partner) {
             return NextResponse.json({ message: "partner not found" }
@@ -21,6 +24,8 @@ export async function GET(req:NextRequest) {
             )
         } 
 
+        // requested means partner has not replied yet
+        // only requests sent to this partner
         const bookings=await Booking.find({
             driver:partner._id,
             bookingStatus:"requested"

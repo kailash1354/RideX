@@ -1,3 +1,4 @@
+// admin dashboard data - counts and pending reviews
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -8,16 +9,19 @@ export async function GET(req: NextRequest) {
     try {
         await connectDb()
         const session = await auth()
+        // only admin can see this list
         if (!session || !session.user?.email || session.user.role !== "admin") {
             return Response.json({ message: "unauthorized" }
                 , { status: 400 }
             )
         }
+        // top cards numbers
         const totalPartners = await User.countDocuments({ role: "partner" })
         const totalApprovedPartners = await User.countDocuments({ role: "partner", partnerStatus: "approved" })
         const totalPendingPartners = await User.countDocuments({ role: "partner", partnerStatus: "pending" })
         const totalRejectedPartners = await User.countDocuments({ role: "partner", partnerStatus: "rejected" })
 
+        // only partners who finished 3 onboarding steps
         const pendingPartnerUsers = await User.find({
             role: "partner",
             partnerStatus: "pending",
@@ -28,6 +32,7 @@ export async function GET(req: NextRequest) {
         const partnerVehicles = await Vehicle.find({
             owner: { $in: partnerIds }
         })
+        // owner id to vehicle type, quick lookup
         const vehicleTypeMap = new Map(
             partnerVehicles.map((v) => [String(v.owner), v.type])
         )
@@ -40,6 +45,7 @@ export async function GET(req: NextRequest) {
         }))
 
 
+        // vehicles waiting, fare already set
         const pendingVehicles=await Vehicle.find({
             status:"pending",
             baseFare:{$exists:true},

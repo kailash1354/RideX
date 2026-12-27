@@ -1,7 +1,9 @@
 'use client'
+// card that shows a status, like documents under review
 import React from 'react'
 import { motion } from "motion/react"
 function StatusCard({ icon, title, desc }: any) {
+    // small fade-in, rest is plain
     return (
         <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -18,9 +20,11 @@ function StatusCard({ icon, title, desc }: any) {
         items-start sm:items-center
       "
         >
+            {/* icon box */}
             <div className='bg-black text-white p-3 md:p-4 rounded-xl shrink-0'>
                 {icon}
             </div>
+            {/* title and small description */}
             <div className='flex-1'>
                 <h2 className='text-base sm:text-lg md:text-xl font-semibold'>{title}</h2>
                 <p className='text-gray-600 text-sm sm:text-base mt-1'>{desc}</p>

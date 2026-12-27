@@ -1,3 +1,4 @@
+// admin rejects vehicle, reason goes to partner
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -16,6 +17,7 @@ export async function POST(
             )
         }
 
+        // reason admin gave
         const {reason}=await req.json()
 
         await connectDb()
@@ -30,6 +32,7 @@ export async function POST(
             )
         }
 
+        // partner must fix and resubmit
         vehicle.status="rejected"
         vehicle.rejectionReason=reason
         await vehicle.save()

@@ -1,5 +1,7 @@
+// upload photos and files to Cloudinary
 import { v2 as cloudinary, UploadStream } from 'cloudinary'
 
+// account keys from env
 cloudinary.config({ 
   cloud_name:process.env.CLOUDINARY_CLOUD_NAME, 
   api_key: process.env.CLOUDINARY_API_KEY, 
@@ -7,10 +9,12 @@ cloudinary.config({
 });
 
 const uploadOnCloudinary=async (file:Blob):Promise<string | null>=>{
+// no file, nothing to upload
 if(!file){
     return null
 }
 try {
+    // turn the file into a buffer first
     const arrayBuffer=await file.arrayBuffer()
     const buffer=Buffer.from(arrayBuffer)
 
@@ -21,11 +25,13 @@ try {
         if(error){
             reject(error)
         }else{
+            // upload done, send back the url
             resolve(result?.secure_url ?? null)
         }
       })
 
 
+    // push the buffer, upload starts here
     uploadStream.end(buffer)
 
     }

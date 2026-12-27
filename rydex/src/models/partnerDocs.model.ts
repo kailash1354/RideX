@@ -1,3 +1,4 @@
+// partner documents, only urls saved here
 import mongoose from "mongoose"
 
 export interface IPartnerDocs{
@@ -15,20 +16,24 @@ export interface IPartnerDocs{
 
 const partnerDocsSchema=new mongoose.Schema<IPartnerDocs>({
 
+    // which partner these docs belong to
     owner:{
         type:mongoose.Schema.Types.ObjectId,
         ref:"User",
         required:true
     },
+    // cloudinary urls, not the files
     aadharUrl:String,
     rcUrl:String,
     licenseUrl:String,
    
+   // admin checks docs, approves or rejects
    status:{
     type:String,
     enum:["approved","rejected","pending"],
     default:"pending"
    },
+    // why admin rejected, shown to partner
     rejectionReason:String,
     
 

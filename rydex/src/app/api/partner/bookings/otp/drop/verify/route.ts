@@ -1,3 +1,4 @@
+// check drop otp and finish the ride
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
@@ -6,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 export async function POST(req:NextRequest) {
     try {
         await connectDb()
+        // otp user gave at drop point
         const {bookingId,otp}=await req.json()
         const booking=await Booking.findById(bookingId).populate("user")
         if(!booking){
@@ -21,6 +23,7 @@ export async function POST(req:NextRequest) {
                 {status:400}
             ) 
         }
+         // wrong otp, ride stays open
          if(booking.dropOtp!=otp){
              return NextResponse.json(
                 {message:"incorrect drop otp"},
@@ -34,12 +37,14 @@ export async function POST(req:NextRequest) {
             ) 
         }
 
+        // cash ride, so split money here - 10% admin, rest partner
         if(booking.paymentStatus==="cash"){
         const adminCommission=booking.fare*0.10
         const partnerAmount=booking.fare-adminCommission
         booking.adminCommission=adminCommission
         booking.partnerAmount=partnerAmount
         }
+       // otp ok, ride done and paid
        booking.paymentStatus="paid"
         booking.bookingStatus="completed"
         booking.dropOtp=""

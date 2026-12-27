@@ -1,4 +1,5 @@
 'use client'
+// ride requests for partner - accept / reject from here
 import React, { useEffect, useState } from 'react'
 import { motion } from "motion/react"
 import axios from 'axios'
@@ -8,6 +9,7 @@ import { div } from 'motion/react-client'
 import { useRouter } from 'next/navigation'
 import { getSocket } from '@/lib/socket'
 
+// one pending request, with fare and otp fields
  interface IBooking {
     _id:string
     user: string
@@ -46,9 +48,11 @@ import { getSocket } from '@/lib/socket'
 
 function page() {
 
+    // requests waiting for accept / reject
     const [bookings, setBookings] = useState<IBooking[]>([])
     const [loading, setLoading] = useState(false)
     const router=useRouter()
+    // load already pending requests on page open
     const fetchPendingRequests = async () => {
         try {
             setLoading(true)
@@ -61,6 +65,7 @@ function page() {
         }
     }
 
+    // accept makes it his ride, go to bookings
     const handleAccept=async (id:string)=>{
         try {
            const {data}=await axios.get(`/api/partner/bookings/${id}/accept`) 
@@ -73,6 +78,7 @@ function page() {
 
 
 
+    // reject just reloads so it leaves the list
     const handleReject=async (id:string)=>{
         try {
            const {data}=await axios.get(`/api/partner/bookings/${id}/reject`) 
@@ -82,14 +88,18 @@ function page() {
         }
     }
 
+    // run once when page opens
     useEffect(() => {
         fetchPendingRequests()
     }, [])
 
+    // new bookings come live on socket, no refresh needed
+    // remove listener on exit, else duplicates pile up
     useEffect(()=>{
      const socket=getSocket()
      console.log(socket)
      socket.on("new-booking",(data)=>{
+       // add new one at end, keep old list
        setBookings((prev)=>[...prev,data])
      })
      return ()=>{
@@ -98,6 +108,7 @@ function page() {
     },[])
     return (
         <div className='min-h-screen bg-[#f4f5f7]'>
+            {/* page title */}
             <div className='bg-white border-b border-gray-200'>
                 <div className='max-w-6xl mx-auto px-6 py-16'>
                     <h1 className='text-4xl font-semibold text-gray-900'>Ride Requests</h1>
@@ -106,6 +117,7 @@ function page() {
             </div>
 
             <div className='max-w-6xl mx-auto px-6 py-12'>
+                {/* loading, empty, or list - only one shows */}
                 {loading ? (
                     <div className='flex justify-center py-20'>
                         <Loader2 className="animate-spin w-8 h-8 text-gray-700" />
@@ -116,6 +128,7 @@ function page() {
                     </div>
                 ) : (
                     <div className='space-y-6'>
+                        {/* one card per request */}
                         {bookings.map((b, i) => (
                             <motion.div
                                 key={i}
@@ -127,6 +140,7 @@ function page() {
                             >
                                 <div className='flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8'>
 
+                                    {/* pickup, drop, time on left */}
                                     <div className="flex-1 space-y-6">
 
                                         <div className='flex gap-4'>
@@ -152,6 +166,7 @@ function page() {
                                         <div className='flex items-center gap-2 text-sm text-gray-500 mt-2'>
                                             <Clock size={14} className="opacity-70" />
                                             <span className='font-medium'>
+                                                {/* request time in indian format */}
                                                 {new Date(b?.createdAt!).toLocaleString("en-IN", {
                                                     day: "2-digit",
                                                     month: "short",
@@ -166,6 +181,7 @@ function page() {
 
                                     <div className='flex flex-col justify-between lg:items-end gap-6 w-full lg:w-auto'>
 
+                                        {/* fare driver will get */}
                                         <div className='text-left lg:text-right'>
                                             <p className='text-xs tracking-wide text-gray-400 uppercase mb-1'>Estimated Fare</p>
                                             <div className='flex items-center gap-2 text-3xl font-bold text-gray-900 lg:justify-end'>
@@ -174,6 +190,7 @@ function page() {
                                             </div>
                                         </div>
 
+                                        {/* reject / accept buttons */}
                                         <div className='flex gap-4 w-full lg:w-auto'>
                                             <button
                                             onClick={()=>handleReject(b._id)}

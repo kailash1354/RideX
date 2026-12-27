@@ -1,15 +1,18 @@
 'use client'
+// search page, map on top, cards below
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowLeft, Bike, Car, MapPin, Navigation, RefreshCcw, Search, Truck, Zap } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import dynamic from 'next/dynamic'
+// load map only in browser
 const SearchMap=dynamic(() => import("@/components/SearchMap"), { ssr: false })
 import axios from 'axios'
 import Vehicle, {  vehicleType } from '@/models/vehicle.model'
 import VehicleCard from '@/components/VehicleCard'
 
 
+// label and icon for chosen vehicle type
 const VEHICLE_META: any = {
     bike: { label: "Bike", Icon: Bike },
     auto: { label: "Auto", Icon: Car },
@@ -36,9 +39,11 @@ const VEHICLE_META: any = {
 }
 function SearchPage() {
     const router = useRouter()
+    // pickup, drop and vehicle come in url params
     const params = useSearchParams()
     const [pickUp, setPickUp] = useState(params.get("pickup") || "")
     const [drop, setDrop] = useState(params.get("drop") || "")
+    // route distance from map, used for fare
     const [km, setKm] = useState<number>(0)
     const mobile = params.get("mobile")
     const pickUpLat = Number(params.get("pickuplat"))
@@ -46,15 +51,19 @@ function SearchPage() {
     const dropLat = Number(params.get("droplat"))
     const dropLon = Number(params.get("droplon"))
     const vehicle = params.get("vehicle") || ""
+    // nearby vehicles returned by backend
     const [vehicles, setVehicles] = useState<IVehicle[]>([])
     const [loading, setLoading] = useState(false)
     const meta = VEHICLE_META[vehicle]
+    // ask backend for vehicles near pickup
     const getNearByVehicles = async (latitude: number, longitude: number, vehicleType: string | null) => {
+        // show searching state while api runs
         setLoading(true)
         try {
             const { data } = await axios.post("/api/vehicles/near-by", {
                 latitude, longitude, vehicleType
             })
+            // save list, cards render from this
             setVehicles(data)
             setLoading(false)
         } catch (error) {
@@ -63,12 +72,14 @@ function SearchPage() {
         }
     }
 
+    // load nearby vehicles on open and pickup change
     useEffect(() => {
         getNearByVehicles(pickUpLat, pickUpLon, vehicle)
     }, [pickUpLat, pickUpLon, pickUp])
 
     return (
         <div className='min-h-screen bg-zinc-100 text-zinc-900 overflow-x-hidden'>
+            {/* back button over the map */}
             <div className='absolute top-5 left-5 z-50'>
                 <motion.button
                     whileTap={{ scale: 0.88 }}
@@ -79,6 +90,7 @@ function SearchPage() {
                 </motion.button>
             </div>
 
+            {/* map on top, drag updates address, km comes back */}
             <div className='relative w-full h-[52vh] z-0'>
                 <SearchMap
                     pickUp={pickUp}
@@ -89,6 +101,7 @@ function SearchPage() {
 
             </div>
 
+            {/* bottom sheet sliding over map */}
             <motion.div
                 initial={{ y: 60, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
@@ -97,6 +110,7 @@ function SearchPage() {
             >
 
                 <div className='px-5 lg:px-8 max-w-6xl mx-auto'>
+                    {/* selected pickup and drop summary */}
                     <motion.div
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -138,6 +152,7 @@ function SearchPage() {
                         className="flex items-center justify-between mb-4"
                     >
                         <div>
+                            {/* heading changes: searching, found, none */}
                             <h2 className='text-zinc-900 text-lg font-black tracking-tight'>
                                 {loading
                                     ?
@@ -157,6 +172,7 @@ function SearchPage() {
                             }
                         </div>
 
+                        {/* searching pill, then live pill */}
                         <AnimatePresence mode='wait'>
                             {loading ? (
                                 <motion.div
@@ -194,6 +210,7 @@ function SearchPage() {
 
                     </motion.div>
 
+                    {/* empty state with retry search */}
                     <AnimatePresence>
                         {!loading && vehicles.length === 0 && (
                             <motion.div
@@ -219,6 +236,7 @@ function SearchPage() {
                         )}
                     </AnimatePresence>
 
+                    {/* nearby vehicle cards grid */}
                     <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'>
                         {vehicles.map((v, i) => (
                             <motion.div
@@ -231,14 +249,17 @@ function SearchPage() {
                                 vehicle={v}
                                 distance={km}
                                 onBook={
+                                    // Book click, go to checkout with details
                                     ()=>{
+                                        // pack trip details for checkout page
                                         const url=new URLSearchParams({
                                             pickUp,
                                             drop,
                                             vehicle:v.type,
                                             driverId:v.owner,
                                             vehicleId:String(v._id),
-                                            fare:String(Math.round(v.baseFare! + (v.pricePerKM!*km))),
+                                            // fare = base fare + per km x distance
+                                            fare:String(Math.round(v.baseFare! + (v.pricePerKM!*km))), 
                                             pickUpLat:String(pickUpLat),
                                             pickUpLon:String(pickUpLon),
                                            dropLat:String(dropLat),

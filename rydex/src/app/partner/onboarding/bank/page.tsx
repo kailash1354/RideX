@@ -1,10 +1,12 @@
 'use client'
+// last onboarding step - bank / UPI for payouts
 import React, { useEffect, useState } from 'react'
 import { motion } from "motion/react"
 import { ArrowLeft, BadgeCheck, CheckCircle, CircleDashed, CreditCard, Landmark, Phone } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import axios from 'axios'
 import { p } from 'motion/react-client'
+// IFSC format - 4 letters, then 0, then 6 chars
 const IFSC_REGEX=/^[A-Z]{4}0[A-Z0-9]{6}$/
 function page() {
     const router = useRouter()
@@ -13,27 +15,34 @@ function page() {
     const [ifsc,setIfsc]=useState("")
     const [upi,setupi]=useState("")
     const [mobileNumber,setMobileNumber]=useState("")
+    // spinner + error under form
     const [loading,setLoading]=useState(false)
     const [error,setError]=useState("")
 
+// clean ifsc before checking / sending
 const sanitizedIfsc=ifsc.trim().toUpperCase()
 
+// simple checks, red border shows if wrong
 const isNameValid=accountHolder.trim().length>=3
 const isAccountValid=accountNumber.trim().length>=9
 const isIfscValid=IFSC_REGEX.test(sanitizedIfsc)
 const isMobileValid=mobileNumber.trim().length==10
 
+// UPI is optional, other four must be valid
 const canSubmit=isNameValid && isAccountValid && isIfscValid && isMobileValid
   
+    // saved means onboarding done, go home
     const handleBank=async ()=>{
         setLoading(true)
         setError("")
         try {
+            // send bank + upi + mobile to server
             const {data}=await axios.post("/api/partner/onboarding/bank",{
                 accountHolder,accountNumber,ifsc:sanitizedIfsc,upi,mobileNumber
             })
             console.log(data)
             setLoading(false)
+           // full reload home, so fresh status loads
            window.location.href="/"
         } catch (error:any) {
             setError(error?.response?.data?.message || "something went wrong")
@@ -42,11 +51,13 @@ const canSubmit=isNameValid && isAccountValid && isIfscValid && isMobileValid
         }
     }
 
+// pre-fill saved bank details if he comes back
 useEffect(()=>{
      const handleGetBank=async ()=>{
         try {
             const {data}=await axios.get("/api/partner/onboarding/bank")
             console.log(data)
+           // fill form with saved values
            setAccountHolder(data.partnerBank.accountHolder)
            setAccountNumber(data.partnerBank.accountNumber)
            setIfsc(data.partnerBank.ifsc)
@@ -86,6 +97,7 @@ useEffect(()=>{
 
                 </div>
 
+                {/* bank form fields */}
                 <div className='mt-8 space-y-6'>
                     <div >
                         <label htmlFor="ahn" className='text-xs font-semibold text-gray-500'>Account holder name</label>
@@ -115,6 +127,7 @@ useEffect(()=>{
                     </div>
 
                     <div >
+                        {/* ifsc, shown in capital letters */}
                         <label htmlFor="ahn" className='text-xs font-semibold text-gray-500'>IFSC code</label>
                         <div className='flex items-center gap-2 mt-2'>
                             <div className='text-gray-400'><Landmark /></div>
@@ -135,6 +148,7 @@ useEffect(()=>{
                     </div>
 
                     <div >
+                        {/* upi is extra, not required */}
                         <label htmlFor="ahn" className='text-xs font-semibold text-gray-500'>UPI ID (optional)</label>
                         <div className='flex items-center gap-2 mt-2'>
                             <input type="text" id='ahn' placeholder='name@upi' className='flex-1 border-b pb-2 text-sm focus:outline-none border-gray-300 focus:border-black' value={upi} onChange={(e)=>setupi(e.target.value)}/>
@@ -152,6 +166,7 @@ useEffect(()=>{
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={handleBank}
+                    // locked till all checks pass
                     disabled={!canSubmit || loading}
                     className="mt-8 w-full h-14 rounded-2xl bg-black text-white font-semibold disabled:opacity-40 transition flex items-center justify-center"
                 >

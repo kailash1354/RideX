@@ -1,12 +1,15 @@
+// check login and role on every request
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "./auth"
 
+// only home page is public here
 const PUBLIC_ROUTES = ["/"]
 
 
 export async function proxy(req: NextRequest) {
 
     const { pathname } = req.nextUrl
+    // static files and images, let them pass
     if (
         pathname.startsWith("/_next") ||
         pathname.startsWith("/favicon.ico")||
@@ -16,6 +19,7 @@ export async function proxy(req: NextRequest) {
     }
 
 
+    // home is open, the rest needs login
     if (PUBLIC_ROUTES.includes(pathname)) {
         return NextResponse.next()
     }
@@ -23,6 +27,7 @@ export async function proxy(req: NextRequest) {
         return NextResponse.next()
     }
 
+    // no login, send back home
     const session = await auth()
     if (!session) {
         return NextResponse.redirect(new URL("/", req.url))
@@ -30,12 +35,15 @@ export async function proxy(req: NextRequest) {
 
     const role = session.user?.role
 
+    // admin pages, only admin role
     if (pathname.startsWith("/admin")) {
         if (role != "admin") {
             return NextResponse.redirect(new URL("/", req.url))
         }
     }
+    // partner pages, only partner role
     if (pathname.startsWith("/partner")) {
+         // let the onboarding page open first
          if(pathname.startsWith("/partner/onboarding")){
               return NextResponse.next()
          }
@@ -44,6 +52,7 @@ export async function proxy(req: NextRequest) {
         }
     }
 
+    // api calls get 401, not a redirect
     if (pathname.startsWith("/api")) {
         if (!session || !session.user) {
             return Response.json({

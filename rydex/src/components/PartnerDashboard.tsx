@@ -1,4 +1,5 @@
 'use client'
+// partner onboarding, 8 steps then live
 import { RootState } from '@/redux/store';
 import React, { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux';
@@ -12,6 +13,7 @@ import axios from 'axios';
 import PricingModal from './PricingModal';
 import { IVehicle } from '@/models/vehicle.model';
 import PartnerEarning from './PartnerEarning';
+// one onboarding step, route is optional
 type Step = {
     id: number,
     title: string,
@@ -20,6 +22,7 @@ type Step = {
 
 /* ================= STEPS ================= */
 
+// all 8 steps in order
 const STEPS: Step[] = [
     { id: 1, title: "Vehicle", route: "/partner/onboarding/vehicle" },
     { id: 2, title: "Documents", route: "/partner/onboarding/documents" },
@@ -34,20 +37,25 @@ const STEPS: Step[] = [
 const TOTAL_STEPS = STEPS.length;
 
 function PartnerDashboard() {
+    // current step partner is on
     const [activeStep, setActiveStep] = useState(0)
     const { userData } = useSelector((state: RootState) => state.user)
     const router = useRouter()
+    // KYC request spinner, pricing modal, vehicle data
     const [requestLoading,setRequestLoading]=useState(false)
     const [showPricing,setShowPricing]=useState(false)
     const [vehicleData,setVehicleData]=useState<IVehicle | null>(null)
+    // next step after the ones already done
     useEffect(() => {
         if (userData) {
             setActiveStep(userData.partnerOnBoardingSteps + 1)
         }
     }, [userData])
 
+    // saved pricing, passed to the modal
     const handleGetPricing=async ()=>{
         try {
+            // get saved pricing from backend
             const {data}=await axios.get("/api/partner/onboarding/pricing")
             console.log(data)
             setVehicleData(data)
@@ -55,30 +63,37 @@ function PartnerDashboard() {
             console.log(error)
         }
     }
+    // load pricing once on open
     useEffect(()=>{
       handleGetPricing()
     },[])
 
+    // pricing opens a modal, not a page
     const goToStep = (step: Step) => {
 
+        // pricing step opens modal, only if approved
         if(step.id==6 && userData?.partnerStatus==="approved" && userData.videoKycStatus==="approved"){
             setShowPricing(true)
             return;
         }
+        // locked steps do not open on click
         if (step.route && step.id <= activeStep) {
             router.push(step.route)
         }
     }
 
+    // how full the progress line looks
     const progressPercentage = ((activeStep - 1) / (TOTAL_STEPS - 1)) * 100
     return (
         <div className='min-h-screen bg-linear-to-br from-gray-100 to-gray-200 px-4 pt-28 pb-20'>
             <div className='max-w-7xl mx-auto space-y-16'>
+                {/* page heading */}
                 <div>
                     <h1 className='text-4xl font-bold'>Partner Onboarding</h1>
                     <p className='text-gray-600 mt-3'>Complete all steps to activate your account</p>
                 </div>
 
+                {/* progress line with step circles */}
                 <div className='bg-white rounded-3xl p-10 shadow-xl border overflow-x-auto'>
                     <div className='relative min-w-[800px]'>
 
@@ -89,7 +104,9 @@ function PartnerDashboard() {
                             className="absolute top-7 left-0 h-[3px] bg-black rounded-full"
                         />
                         <div className='relative flex justify-between'>
+                            {/* each step circle, done, active or locked */}
                             {STEPS.map((s, index) => {
+                                // done, current, or still locked
                                 const completed = s.id < activeStep
                                 const active = s.id == activeStep
                                 const locked = s.id > activeStep
@@ -110,6 +127,7 @@ function PartnerDashboard() {
                                                         : "border-gray-300 text-gray-400 bg-white"
                                                 }`}
                                         >
+                                            {/* tick if done, lock if locked, else number */}
                                             {
                                                 completed ? (
                                                     <Check size={20} />
@@ -130,6 +148,7 @@ function PartnerDashboard() {
                     </div>
                 </div>
 
+                {/* step 4, documents rejected */}
                 {
                     activeStep == 4 && userData?.partnerStatus === "rejected" && (
                         <RejectionCard
@@ -144,6 +163,7 @@ function PartnerDashboard() {
 
                 }
 
+                {/* step 4, documents under review */}
                 {
                     activeStep == 4 && userData?.partnerStatus === "pending" && (
                         <StatusCard
@@ -156,6 +176,7 @@ function PartnerDashboard() {
 
 
 
+                {/* step 5, video KYC states */}
                 {
                     activeStep==5 && (
                     userData?.videoKycStatus === "approved" ? (
@@ -164,6 +185,7 @@ function PartnerDashboard() {
                             title={"video kyc approved"}
                             desc={"You can now proceed to pricing."}
                         />
+                    // KYC rejected, can request again
                     ) :   userData?.videoKycStatus === "rejected" ? (
                         <RejectionCard
                             title="Video KYC Rejected"
@@ -175,6 +197,7 @@ function PartnerDashboard() {
                               setRequestLoading(false)
                             }}
                         />
+                    // admin started call, join button
                     ):   userData?.videoKycStatus === "in_progress" && userData?.videoKycRoomId ?(
                         <ActionCard
                         icon={<Video size={18}/>}
@@ -198,6 +221,7 @@ function PartnerDashboard() {
 
                 
 
+{/* step 7, pricing under review or rejected */}
 {activeStep==7  && vehicleData?.status=="pending" && (
     <StatusCard
      icon={<Clock size={20} />}
@@ -214,6 +238,7 @@ function PartnerDashboard() {
     />
 )}
 
+{/* step 8, partner is live */}
 {activeStep==8 && vehicleData?.status=="approved" && (
     <motion.div
     initial={{ opacity: 0, y: 30 }}
@@ -232,9 +257,11 @@ function PartnerDashboard() {
 )}
 
 
+          {/* earnings chart below */}
           <PartnerEarning/>
             </div>
           
+          {/* pricing modal, hidden until opened */}
           <PricingModal
           open={showPricing}
           onClose={()=>setShowPricing(false)}

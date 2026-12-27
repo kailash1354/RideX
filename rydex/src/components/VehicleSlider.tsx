@@ -1,8 +1,10 @@
+// side scrolling vehicle categories on home
 import { Bike, Bus, Car, CarTaxiFront, ChevronLeft, ChevronRight, Sparkles, Truck } from 'lucide-react';
 import React, { useRef, useState } from 'react'
 import { motion } from "motion/react"
 import { div } from 'motion/react-client';
 
+// fixed category cards shown on home page
 const VEHICLE_CATEGORIES = [
   { title: "All Vehicles", desc: "Browse the full fleet", Icon: CarTaxiFront, tag: "Popular" },
   { title: "Bikes", desc: "Fast & affordable rides", Icon: Bike, tag: "Quick" },
@@ -13,16 +15,20 @@ const VEHICLE_CATEGORIES = [
 ];
 
 function VehicleSlider() {
+  // which card mouse is on, for dark hover look
   const [hovered, setHovered] = useState<number | null>(null)
+  // points to scrollable strip for arrow clicks
   const sliderRef = useRef<HTMLDivElement>(null)
+  // arrow click scrolls the strip
   const scroll = (dir: "left" | "right") => {
     if (!sliderRef.current) return
+    // move strip by one card width each tap
     sliderRef.current.scrollBy({ left: dir == "left" ? -300 : 300, behavior: "smooth" })
   }
   return (
     <div className='w-full  bg-white py-20 px-4 overflow-hidden'>
       <div className='max-w-7xl mx-auto'>
-
+        {/* heading and scroll arrows */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -53,6 +59,7 @@ function VehicleSlider() {
             <p className='text-zinc-400 text-sm mt-3 font-medium'>Choose the ride that fits your journey</p>
           </div>
 
+          {/* arrows hidden on small screens, swipe instead */}
           <div className='hidden sm:flex items-center gap-2'>
             <motion.div
               whileTap={{ scale: 0.88 }}
@@ -71,6 +78,7 @@ function VehicleSlider() {
           </div>
         </motion.div>
 
+        {/* scrollable category strip, scrollbar hidden */}
         <div className='relative'>
           <div
             ref={sliderRef}
@@ -79,6 +87,7 @@ function VehicleSlider() {
           >
             {
               VEHICLE_CATEGORIES.map((c, i) => {
+                // only hovered card turns dark
                 const isHovered = hovered == i
                 return (
                   <motion.div
@@ -159,6 +168,7 @@ function VehicleSlider() {
           </div>
         </div>
 
+        {/* small stats row below cards */}
         <motion.div
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}

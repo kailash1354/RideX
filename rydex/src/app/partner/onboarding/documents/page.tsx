@@ -1,13 +1,16 @@
 'use client'
+// partner onboarding step 2 - upload aadhaar, license and RC
 import React, { useState } from 'react'
 import { motion } from "motion/react"
 import { ArrowLeft, CircleDashed, FileCheck, UploadCloud } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import axios from 'axios'
 
+// only these three doc keys allowed
 type docsType="aadhar"|"license"|"rc"
 function page() {
   const router = useRouter()
+  // picked files, null until partner chooses one
   const [docs,setDocs]=useState<Record<docsType,File | null>>({
     aadhar:null,
     license:null,
@@ -17,21 +20,25 @@ function page() {
   const [loading,setLoading]=useState(false)
   const [error,setError]=useState("")
 
+  // send all three files as FormData, then go to bank step
   const handleDocs=async ()=>{
     setLoading(true)
     setError("")
     try {
       const formdata=new FormData()
+      // stop if even one document missing
       if(!docs.aadhar || !docs.license || !docs.rc){
        
           setError("all documents are required")
           setLoading(false)
            return null
       }
+      // pack files with names server expects
       formdata.append("aadhar",docs.aadhar)
        formdata.append("license",docs.license)
         formdata.append("rc",docs.rc)
 
+      // upload all three in one request
       const {data}=await axios.post("/api/partner/onboarding/documents",formdata)
       setLoading(false)
       router.push("/partner/onboarding/bank")
@@ -42,6 +49,7 @@ function page() {
     }
   }
 
+  // save picked file under its doc key, keep the rest
   const handleImage=(doc:docsType,file:File | null)=>{
 if(!file){
   return
@@ -49,6 +57,7 @@ if(!file){
 setDocs((prev)=>({...prev,[doc]:file}))
   }
 
+  // Continue only when all three are picked
   const isCompleted=docs.aadhar && docs.license && docs.rc
   return (
     <div className='min-h-screen bg-white flex items-center justify-center px-4'>
@@ -76,12 +85,14 @@ setDocs((prev)=>({...prev,[doc]:file}))
 
         </div>
 
+        {/* three upload rows */}
         <div className='mt-8 space-y-5'>
           <motion.label
           whileHover={{ scale: 1.02 }}
       className="flex items-center justify-between p-4 rounded-2xl border border-gray-200 cursor-pointer hover:border-black transition"
           >
             <div>
+{/* upload aadhaar photo */}
 <p className='text-sm font-semibold'>Aadhaar / ID Proof</p>
 <p className='text-xs text-gray-500'>Government issued ID</p>
             </div>
@@ -104,6 +115,7 @@ setDocs((prev)=>({...prev,[doc]:file}))
       className="flex items-center justify-between p-4 rounded-2xl border border-gray-200 cursor-pointer hover:border-black transition"
           >
             <div>
+{/* upload licence photo */}
 <p className='text-sm font-semibold'>Driving License</p>
 <p className='text-xs text-gray-500'>Valid driving license</p>
             </div>
@@ -121,6 +133,7 @@ setDocs((prev)=>({...prev,[doc]:file}))
       className="flex items-center justify-between p-4 rounded-2xl border border-gray-200 cursor-pointer hover:border-black transition"
           >
             <div>
+{/* upload vehicle RC */}
 <p className='text-sm font-semibold'>Vehicle RC</p>
 <p className='text-xs text-gray-500'>Registration Certificate</p>
             </div>
@@ -149,6 +162,7 @@ setDocs((prev)=>({...prev,[doc]:file}))
          whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.97 }}
           onClick={handleDocs}
+          // locked till all three picked
           disabled={!isCompleted || loading}
           className="mt-8 w-full h-14 rounded-2xl bg-black text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-40 transition"
          >

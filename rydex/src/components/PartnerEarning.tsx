@@ -1,20 +1,26 @@
 'use client'
+// partner earnings for the last 7 days
 import axios from 'axios'
 import { BarChart2, Star, TrendingDown, TrendingUp, Zap } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 
+// one day earning entry
 type Earning = {
     date: string,
     earnings: number
 }
 function PartnerEarning() {
+    // last 7 days data for chart
     const [earningData, setEarningData] = useState<Earning[]>([])
+    // load earnings when page opens
     useEffect(() => {
         const fetchEarning = async () => {
             try {
+                // partner earnings from backend
                 const { data } = await axios.get("/api/partner/earning")
+                // only show the last 7 days
                 const last7DaysData: Earning[] = data.slice(-7)
                 setEarningData(last7DaysData)
             } catch (error) {
@@ -25,7 +31,9 @@ function PartnerEarning() {
     }, [])
 
 
+    // all these numbers are worked out here
     const total = earningData.reduce((a, d) => a + d.earnings, 0)
+    // average, best day and today vs yesterday
     const avg = earningData.length ? Math.round(total / earningData.length) : 0
     const max = earningData.length ? Math.max(...earningData.map((d) => d.earnings)) : 0
     const bestDay = earningData.find(d => d.earnings === max)
@@ -33,13 +41,16 @@ function PartnerEarning() {
     const yesterDay = earningData[earningData.length - 2]
     const delta = today && yesterDay ? today.earnings - yesterDay.earnings : 0
     const deltaPositive = delta >= 0
+    // percent change from yesterday
     const deltaPct = yesterDay ? Math.abs(Math.round((delta / yesterDay.earnings) * 100)) : 0;
 
 
+    // rupee format with commas
     const fmt = (n: number) => {
         return "₹" + n.toLocaleString()
     }
 
+    // three small metric cards data
     const metrics = [
         {
             label: "Best Day",
@@ -72,6 +83,7 @@ function PartnerEarning() {
 
     return (
         <div className='bg-white rounded-3xl border border-gray-100 shadow-sm p-6 w-full'>
+            {/* heading and weekly total */}
             <div className='flex items-start justify-between mb-6 flex-wrap gap-4'>
                 <div>
                     <span className='inline-block text-[11px] font-semibold tracking-widest uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full mb-2'>
@@ -97,6 +109,7 @@ function PartnerEarning() {
                         {fmt(total)}
                     </motion.div>
 
+                    {/* up or down vs yesterday */}
                     <div className={`flex items-center justify-end gap-1 text-xs font-semibold mt-1 ${deltaPositive ? "text-emerald-600" : "text-rose-500"
                         }`}>
                         {deltaPositive ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
@@ -105,6 +118,7 @@ function PartnerEarning() {
                     </div>
                 </div>
             </div>
+            {/* best day, average, today cards */}
             <div className='grid grid-cols-3 gap-3 mb-6'>
                 {metrics.map((m, i) => (
                     <motion.div
@@ -126,6 +140,7 @@ function PartnerEarning() {
                 ))}
             </div>
 
+            {/* bar chart, one bar per day */}
             <AnimatePresence>
                 <motion.div
                     initial={{ opacity: 0, scaleY: 0.92 }}
@@ -139,6 +154,7 @@ function PartnerEarning() {
                             barCategoryGap={"30%"}
                         >
                             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                            {/* dates below, rupees on side */}
                             <XAxis
                                 dataKey="date"
                                 tick={{ fontSize: 11, fill: "#9ca3af", fontWeight: 500 }}
@@ -146,17 +162,20 @@ function PartnerEarning() {
                                 tickLine={false}
                             />
 
+{/* rupees axis, short labels like 2k */}
+
                             <YAxis
                                 tick={{ fontSize: 11, fill: "#9ca3af" }}
                                 axisLine={false}
                                 tickLine={false}
                                 tickFormatter={(v) => "₹" + (v >= 1000 ? (v / 1000).toFixed(0) + "k" : v)}
                             />
+                            {/* earning bars */}
                             <Bar
                                 dataKey="earnings" radius={[8, 8, 3, 3]}
                             >
                                 {earningData.map((d, i) => {
-
+                                    // today green, best day purple, rest light blue
                                     const isToday = i === earningData.length - 1;
                                     const isBest = d.earnings === max && !isToday;
                                     return (

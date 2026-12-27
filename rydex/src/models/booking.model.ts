@@ -1,3 +1,4 @@
+// one ride booking and its status
 import mongoose from "mongoose";
 
 export type BookingStatus = 
@@ -56,6 +57,7 @@ export interface IBooking {
 
 const bookingSchema = new mongoose.Schema<IBooking>({
 
+    // who booked, who drives, which vehicle
     user: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
@@ -71,6 +73,7 @@ const bookingSchema = new mongoose.Schema<IBooking>({
         ref: "Vehicle",
         required: true
     },
+    // address text user sees on screen
     pickUpAddress: {
         type: String,
         required: true
@@ -80,6 +83,7 @@ const bookingSchema = new mongoose.Schema<IBooking>({
         required: true
     }
     ,
+    // coordinates are [lng, lat], not lat first
     pickUpLocation: {
         type: {
             type: String,
@@ -94,6 +98,7 @@ const bookingSchema = new mongoose.Schema<IBooking>({
         },
         coordinates: [Number]
     },
+    // total price user pays for ride
     fare:{
         type:Number,
         required:true
@@ -106,19 +111,23 @@ const bookingSchema = new mongoose.Schema<IBooking>({
         type:String,
         required:true
     },
+    // which stage the ride is at
     bookingStatus:{
         type:String,
         enum:["idle","requested", "awaiting_payment","confirmed","started","completed","cancelled","rejected","expired"],
         default:"idle"
     },
+    // pending, paid, cash or failed
     paymentStatus:{
         type:String,
         enum:["pending","paid","cash","failed"],
         default:"pending"
     },
+    // pay before this time, else booking expires
     paymentDeadline:{
      type:Date
     },
+    // admin share and partner share of fare
     adminCommission:{
         type:Number,
         default:0
@@ -127,6 +136,7 @@ const bookingSchema = new mongoose.Schema<IBooking>({
         type:Number,
         default:0
     },
+    // otp at pickup and drop
     pickUpOtp:{
         type:String,
 
@@ -136,6 +146,7 @@ const bookingSchema = new mongoose.Schema<IBooking>({
         
     }
     ,
+    // otp works only till this time
     pickUpOtpExpires:{
         type:Date
     },

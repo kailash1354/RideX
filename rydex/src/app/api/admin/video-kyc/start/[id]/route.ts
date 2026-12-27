@@ -1,3 +1,4 @@
+// admin starts video kyc call for a partner
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
@@ -27,13 +28,16 @@ export async function GET(
             )
         } 
         
+       // new room id every call, old one will not work
        const roomId=`kyc-${partner._id}-${Date.now()}` 
        partner.videoKycRoomId=roomId
+       // call started, status in_progress
        partner.videoKycStatus="in_progress"
        partner.partnerOnBoardingSteps=4
 
        await partner.save()
 
+       // admin joins this room
        return NextResponse.json({roomId})
     } catch (error) {
          return NextResponse.json({message:"video kyc start error"},{status:500})

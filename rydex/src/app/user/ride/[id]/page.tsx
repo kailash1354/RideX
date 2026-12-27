@@ -1,10 +1,12 @@
 'use client'
+// live ride screen, map with details panel
 import { BookingStatus, IBooking, PaymentStatus } from '@/models/booking.model'
 import axios from 'axios'
 import React, { useEffect, useState } from 'react'
 import { motion } from "motion/react"
 import { Car, ChevronUp, Zap } from 'lucide-react'
 import dynamic from 'next/dynamic'
+// leaflet needs the browser, so no ssr
 const LiveRideMap=dynamic(() => import("@/components/LiveRideMap"), { ssr: false })
 import PanelContent from '@/components/PanelContent'
 import { useParams } from 'next/navigation'
@@ -12,6 +14,7 @@ import { getSocket } from '@/lib/socket'
 import CompletedScreen from '@/components/CompletedScreen'
 
 
+// booking status to map mode
 const MAP_STATUS: Record<BookingStatus, "arriving" | "ongoing" | "completed"> = {
     idle: "arriving",
     requested: "arriving",
@@ -24,6 +27,7 @@ const MAP_STATUS: Record<BookingStatus, "arriving" | "ongoing" | "completed"> = 
     expired: "completed",
 };
 
+// heading text for each status
 const STATUS_LABEL: Record<BookingStatus, { label: string; sublabel: string; dot: string }> = {
     idle: { label: "Awaiting Confirmation", sublabel: "Booking is being processed", dot: "bg-amber-400" },
     requested: { label: "Awaiting Confirmation", sublabel: "Booking is being processed", dot: "bg-amber-400" },
@@ -37,6 +41,7 @@ const STATUS_LABEL: Record<BookingStatus, { label: string; sublabel: string; dot
 };
 
 
+// payment badge text and color
 const PAYMENT_BADGE: Record<PaymentStatus, { label: string; cls: string }> = {
     pending: { label: "Pending", cls: "bg-amber-100 text-amber-700" },
     paid: { label: "Paid", cls: "bg-emerald-100 text-emerald-700" },
@@ -45,30 +50,38 @@ const PAYMENT_BADGE: Record<PaymentStatus, { label: string; cls: string }> = {
 };
 
 function page() {
+    // booking data and loading state
     const [booking, setBooking] = useState<IBooking | null>(null)
     const [loading, setLoading] = useState(false)
+    // driver, pickup and drop map points
     const [driverPos, setDriverPos] = useState<[number, number] | null>(null)
     const [pickUpPos, setPickUpPos] = useState<[number, number] | null>(null)
     const [dropPos, setDropPos] = useState<[number, number] | null>(null)
+    // distance and ETA for pickup and drop
     const [distanceToPickUp, setDistanceToPickUp] = useState(0)
     const [distanceToDrop, setDistanceToDrop] = useState(0)
     const [etaToPickUp, setEtaToPickUp] = useState(0)
     const [etaToDrop, setEtaToDrop] = useState(0)
+    // ride status, chat and panel open state
     const [status, setStatus] = useState("")
     const [chatOpen, setChatOpen] = useState(false)
     const [expanded, setExpanded] = useState(false)
 
+    // booking id from URL
     const {id}=useParams()
+    // load this booking first
     useEffect(() => {
         async function fetch() {
             setLoading(true)
             try {
+                // get this booking from backend
                 const { data } = await axios.post("/api/user/active-ride",{
                     bookingId:id
                 })
                 setBooking(data)
                 console.log(data)
                 setStatus(data.bookingStatus)
+                // coordinates flip to lat, lon for map
                 setPickUpPos([data.pickUpLocation.coordinates[1], data.pickUpLocation.coordinates[0]])
                 setDropPos([data.dropLocation.coordinates[1], data.dropLocation.coordinates[0]])
                 setLoading(false)
@@ -84,12 +97,16 @@ function page() {
         setChatOpen(prev => !prev)
     }
 
+    // join this ride room, driver location comes live
     useEffect(() => {
        const socket=getSocket()
+        // join room of this ride only
         socket.emit("join-ride",id)
+        // driver point moves live on map
         socket.on("driver-location",({latitude,longitude})=>{
             setDriverPos([latitude,longitude])
         })
+       // stop listening when page closes
        return ()=>{
         socket.off("join-ride")
         socket.off("driver-location")
@@ -98,6 +115,7 @@ function page() {
     }, [])
 
 
+    // loading screen till booking loads
     if (loading) {
         return (
             <div className='h-screen w-full bg-zinc-950 flex items-center justify-center'>
@@ -108,27 +126,33 @@ function page() {
             </div>)
     }
 
+     // ride done, show the completed screen
      if(status==="completed" && booking){
             return (
                 <CompletedScreen booking={booking} role='user'/>
             )
         }
 
+    // pick labels and numbers for this status
     const cfg = STATUS_LABEL[booking?.bookingStatus! ?? "confirmed"]
+    // chat only while driver is coming
     const isActive = ["confirmed", "started"].includes(status)
     const canChat = booking?.bookingStatus === "confirmed"
+    // ETA to pickup first, then to drop
     const displayEta = status === "confirmed" ? etaToPickUp : etaToDrop
     const displayDistance = status === "confirmed" ? distanceToPickUp : distanceToDrop
     const paymentStatus = PAYMENT_BADGE[booking?.paymentStatus! ?? "pending"]
     const panelProps = { isActive, displayDistance, displayEta, cfg, status, booking, paymentStatus, canChat, chatOpen, onChatToggle, currentRole: "user" }
     return (
         <div className='h-screen w-full bg-zinc-100 flex flex-col lg:flex-row overflow-hidden'>
+            {/* live map side */}
             <div className='relative flex-1 h-full z-0'>
                 <LiveRideMap
                     driverLocation={driverPos}
                     pickUpLocation={pickUpPos}
                     dropLocation={dropPos}
                     mapStatus={MAP_STATUS[booking?.bookingStatus!]}
+                    // map sends distance and ETA back
                     onStats={({ distanceToPickUp, etaToPickUp, distanceToDrop, etaToDrop }) => {
                         setDistanceToPickUp(distanceToPickUp)
                         setEtaToPickUp(etaToPickUp)
@@ -137,6 +161,7 @@ function page() {
                     }}
                 />
 
+                {/* status pill on top of map */}
                 <motion.div
                     initial={{ opacity: 0, y: -16 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -153,11 +178,13 @@ function page() {
 
             </div>
 
+            {/* side panel on desktop */}
             <motion.div
                 initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }}
                 transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                 className="hidden lg:flex w-[420px] xl:w-[460px] bg-white border-l border-zinc-100 flex-col overflow-hidden"
             >
+                {/* panel heading with ETA */}
                 <div className='bg-zinc-950 px-6 py-5 flex-shrink-0'>
                     <p className='text-zinc-500 text-[10px] tracking-[0.2em] uppercase font-semibold mb-1'>User Panel</p>
 
@@ -172,6 +199,7 @@ function page() {
 
                     </div>
                 </div>
+                {/* driver, OTP, chat panel content */}
                 <div className='flex-1 flex flex-col overflow-hidden'>
                     <div className='flex-1 overflow-y-auto scrollbar-hide'>
                         <PanelContent {...panelProps} />
@@ -181,12 +209,14 @@ function page() {
                 </div>
             </motion.div>
 
+            {/* bottom sheet on mobile */}
             <div className='lg:hidden fixed bottom-0 left-0 right-0 z-20 pointer-events-none'>
                 <motion.div
                     className="bg-white rounded-t-3xl shadow-2xl pointer-events-auto overflow-hidden flex flex-col"
                     animate={{ height: expanded ? "82vh" : 142 }}
                     transition={{ type: "spring", stiffness: 320, damping: 38 }}
                 >
+                    {/* tap header to expand sheet */}
                     <div
                         className='flex-shrink-0 cursor-pointer select-none'
                         onClick={() => setExpanded(p => !p)}
@@ -225,6 +255,7 @@ function page() {
 
                     </div>
 
+                    {/* same panel content on mobile */}
                     <div className='flex-1 overflow-y-auto min-h-0'>
                         <PanelContent {...panelProps}/>
                     </div>

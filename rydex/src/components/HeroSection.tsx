@@ -1,4 +1,5 @@
 'use client'
+// big first section on home page
 import React, { useEffect } from 'react'
 import { motion } from "motion/react"
 import { Bike, Bus, Car, Truck } from 'lucide-react'
@@ -7,16 +8,21 @@ import { RootState } from '@/redux/store'
 import { useRouter } from 'next/navigation'
 
 function HeroSection({onAuthRequired}:{onAuthRequired:()=>void}) {
+// logged in user from redux, empty if not logged in
 const {userData}=useSelector((state:RootState)=>state.user)
+// used to send user to booking page
 const router=useRouter()
 
 
     return (
         <div className='relative min-h-screen w-full overflow-hidden'>
+            {/* full screen background photo */}
             <div className='absolute inset-0 bg-cover bg-center' style={{ backgroundImage: "url('/heroImage.jpg')" }} />
+            {/* dark layer so white text stays readable */}
             <div className='absolute inset-0 bg-black/80' />
             <div className='relative z-10 min-h-screen flex flex-col items-center justify-center px-4 text-center'>
 
+                {/* main heading, slides up on load */}
                 <motion.div
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -33,6 +39,7 @@ const router=useRouter()
                 >
                     From daily rides to heavy transport — all in one platform.
                 </motion.p>
+                {/* vehicle type icons row */}
                 <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
@@ -46,6 +53,8 @@ const router=useRouter()
 
                 </motion.div>
 
+                {/* no login, open login first */}
+                {/* logged in user goes straight to booking */}
                 <motion.button
                   whileHover={{scale:1.05}}
                   whileTap={{scale:0.95}}

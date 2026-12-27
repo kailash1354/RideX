@@ -1,7 +1,9 @@
 'use client'
+// tab button for admin dashboard, with count badge
 import React from 'react'
 import { motion } from "motion/react"
 function TabButton({ active, count, onClick, icon, children }: any) {
+    // active tab is black, pending count shows in red
     return (
         <motion.div
             onClick={onClick}
@@ -12,8 +14,10 @@ function TabButton({ active, count, onClick, icon, children }: any) {
                     : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
                 }`}
         >
+            {/* icon and tab name */}
             <span className={`flex items-center ${active ? "text-white" : "text-gray-400"}`}>{icon}</span>
             <span className='hidden sm:inline'>{children}</span>
+            {/* count badge, red if pending */}
             <span className={`min-w-[22px] h-5 px-1.5 text-[11px] font-bold rounded-full flex items-center justify-center transition-all
         ${active
           ? "bg-white text-black"

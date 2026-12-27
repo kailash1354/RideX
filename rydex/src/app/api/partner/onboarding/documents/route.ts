@@ -1,3 +1,4 @@
+// partner uploads aadhar, license and rc here
 import { auth } from "@/auth";
 import uploadOnCloudinary from "@/lib/cloudinary";
 import connectDb from "@/lib/db";
@@ -24,11 +25,13 @@ export async function POST(req:NextRequest) {
             )
         } 
 
+        // file upload, so formData not json
         const formdata=await req.formData()
         const aadhar=formdata.get("aadhar") as Blob | null
         const license=formdata.get("license") as Blob | null
         const rc=formdata.get("rc") as Blob | null
 
+        // all three docs are must
         if(!aadhar || !license || !rc){
             return Response.json({ message: "all documents are required" }
                 , { status: 400 }
@@ -38,6 +41,7 @@ export async function POST(req:NextRequest) {
             status:"pending"
         }
 
+        // docs go to cloudinary, only url saved in db
         if(aadhar){
             const url=await uploadOnCloudinary(aadhar)
             if(!url){
@@ -66,6 +70,7 @@ export async function POST(req:NextRequest) {
             updatePayload.rcUrl=url
         }
 
+  // upsert urls, re-upload replaces old
   const partnerDocs= await PartnerDocs.findOneAndUpdate(
         {owner:user._id},
         {$set:updatePayload},
@@ -77,6 +82,7 @@ export async function POST(req:NextRequest) {
     }else{
         user.partnerOnBoardingSteps=3
     }
+    // back to pending for admin review
     user.partnerStatus="pending"
     
     await user.save()

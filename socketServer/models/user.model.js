@@ -1,7 +1,9 @@
+// same user schema, copied for socket server
 import mongoose, { Document, Mongoose } from "mongoose";
 
 
 
+// only fields socket server needs to read or update
 const userSchema=new mongoose.Schema({
 name:{
     type:String,
@@ -15,6 +17,7 @@ email:{
 password:{
     type:String,
 },
+// user, partner or admin
 role:{
     type:String,
     default:"user",
@@ -33,6 +36,7 @@ partnerOnBoardingSteps:{
 mobileNumber:{
 type:String
 },
+// partner approval state
 partnerStatus:{
 type:String,
 enum:["pending","approved","rejected"],
@@ -52,16 +56,19 @@ videoKycRoomId:{
 videoKycRejectionReason:{
     type:String
 },
+// email otp and expiry, same as main app
 otp:{
     type:String
 },
 otpExpiresAt:{
     type:Date
 },
+// socket id, to send events to this user
 socketId:{
     type:String,
     default:null
 },
+// live location, [lng, lat] for nearby search
 location:{
     type:{
         type:String,
@@ -70,6 +77,7 @@ location:{
     coordinates:[Number]
 }
 ,
+// true while socket is connected
 isOnline:{
     type:Boolean,
     default:false,
@@ -78,6 +86,7 @@ isOnline:{
 
 },{timestamps:true})
 
+// index for nearby driver search
 userSchema.index({location:"2dsphere"})
 
 const User= mongoose.model("User",userSchema)

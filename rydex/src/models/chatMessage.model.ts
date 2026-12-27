@@ -1,11 +1,14 @@
+// chat messages for one booking
 import mongoose from "mongoose";
 
 const chatMessageSchema=new mongoose.Schema({
+    // link message to its ride booking
     bookingId:{
         type:mongoose.Schema.Types.ObjectId,
         ref:"Booking",
         required:true
     },
+     // who sent it, user or driver
      sender:{
         type:String,
         enum:["user","driver"],
@@ -15,7 +18,7 @@ const chatMessageSchema=new mongoose.Schema({
         type:String,
         required:true
     }
-},{timestamps:true})
+},{timestamps:true}) // createdAt tells message time
 
 const ChatMessage=mongoose.models.ChatMessage || mongoose.model("ChatMessage",chatMessageSchema)
 export default ChatMessage

@@ -1,3 +1,4 @@
+// admin sees one partner full details for review
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import PartnerBank from "@/models/partnerBank.model";
@@ -12,6 +13,7 @@ export async function GET(
 ) {
     try {
         const session = await auth()
+        // admin only, partner cannot see this
         if (!session || !session.user?.email || session.user.role !== "admin") {
             return Response.json({ message: "unauthorized" }
                 , { status: 400 }
@@ -19,6 +21,7 @@ export async function GET(
         }
 
         await connectDb()
+        // partner id from url
         const partnerId=(await context.params).id
         const partner=await User.findById(partnerId)
 
@@ -29,6 +32,7 @@ export async function GET(
             )
         }
 
+        // vehicle, docs and bank all in one response
         const vehicle=await Vehicle.findOne({owner:partnerId})
         const documents=await PartnerDocs.findOne({owner:partnerId})
          const bank=await PartnerBank.findOne({owner:partnerId})

@@ -1,3 +1,4 @@
+// admin rejects a partner with a reason
 import { auth } from "@/auth"
 import connectDb from "@/lib/db"
 import PartnerBank from "@/models/partnerBank.model"
@@ -19,6 +20,7 @@ export async function POST(
         }
 
         await connectDb()
+        // reason admin typed
         const {rejectionReason}=await req.json()
         const partnerId=(await context.params).id
         const partner=await User.findById(partnerId)
@@ -33,6 +35,7 @@ export async function POST(
 
        
 
+        // save reason so partner knows what went wrong
         partner.partnerStatus="rejected"
        partner.rejectionReason=rejectionReason
         await partner.save()
