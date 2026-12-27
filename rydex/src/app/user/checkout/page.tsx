@@ -5,7 +5,6 @@ import React, { Suspense } from 'react'
 function page() {
   // Suspense because checkout reads URL params
   return (
-   {/* loading text till checkout ready */}
    <Suspense fallback={<div>Loading...</div>}>
      <CheckOutContent/>
    </Suspense>
