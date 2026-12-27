@@ -1,59 +1,62 @@
 // send drop otp to user email
+import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import Booking from "@/models/booking.model";
+import User from "@/models/user.model";
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(req:NextRequest) {
+export async function POST(req: NextRequest) {
     try {
-        await connectDb()
-        const {bookingId}=await req.json()
-        // need user email to send otp
-        const booking=await Booking.findById(bookingId).populate("user")
-        if(!booking){
-            return NextResponse.json(
-                {message:"booking not found"},
-                {status:400}
-            )
+        // only a logged-in partner can do otp steps
+        const session = await auth()
+        if (!session?.user?.email || session.user.role !== "partner") {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
         }
-
+        await connectDb()
+        const me = await User.findOne({ email: session.user.email })
+        if (!me) {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
+        }
+        const { bookingId } = await req.json()
+        // need user too, for his email
+        const booking = await Booking.findById(bookingId).populate("user")
+        if (!booking) {
+            return NextResponse.json({ message: "booking not found" }, { status: 400 })
+        }
+        // only the assigned driver, not any partner
+        if (booking.driver.toString() !== me._id.toString()) {
+            return NextResponse.json({ message: "unauthorized" }, { status: 403 })
+        }
+        // drop otp only when ride is started
+        if (booking.bookingStatus !== "started") {
+            return NextResponse.json({ message: "invalid" }, { status: 400 })
+        }
         // 4 digit otp, valid for 5 minutes
-        const otp=Math.floor(1000+Math.random()*9000).toString()
-        // save it, verify will compare later
-        booking.dropOtp=otp
-        booking.dropOtpExpires=new Date(Date.now()+5*60*1000)
+        // crypto random, Math.random is guessable
+        const otp = crypto.randomInt(1000, 10000).toString()
+        // save otp so verify can match it
+        booking.dropOtp = otp
+        booking.dropOtpExpires = new Date(Date.now() + 5 * 60 * 1000)
         await booking.save()
-
-        // mail otp to user only
-        if(booking.user.email){
-            await sendMail(booking.user.email,"Your Drop OTP - RideX", 
+        // mail otp to user, not partner
+        if (booking.user.email) {
+            await sendMail(booking.user.email, "Your Drop OTP - RideX",
                 `
         <div style="font-family:sans-serif;padding:20px">
           <h2>Ride OTP</h2>
-
           <p>Your drop OTP is:</p>
-
           <h1 style="letter-spacing:6px">${otp}</h1>
-
           <p>This OTP is valid for 5 minutes.</p>
-
           <p>Share this OTP with your driver to complete the ride.</p>
-
           <br/>
-
           <b>RideX</b>
         </div>
         `)
         }
-
-        return NextResponse.json(
-            {message:"drop otp sent"},
-            {status:200}
-        )
+        return NextResponse.json({ message: "drop otp sent" }, { status: 200 })
     } catch (error) {
-         return NextResponse.json(
-            {message:"drop otp error"},
-            {status:500}
-        )
+        return NextResponse.json({ message: "drop otp error" }, { status: 500 })
     }
 }

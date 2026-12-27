@@ -5,33 +5,34 @@ import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req:NextRequest) {
+export async function GET(req: NextRequest) {
     try {
         await connectDb()
-         const session = await auth()
-                // no login, stop here
-                if (!session || !session.user?.email) {
-                    return NextResponse.json({ message: "unauthorized" }
-                        , { status: 400 }
-                    )
-                }
-
-                // find this partner by email
-                const driver=await User.findOne({email:session.user.email})
-
-          // only his bookings, not everyone's
-          // populate brings full user and vehicle data
-          const bookings=await Booking.find({driver:driver._id}).populate("user driver vehicle")
-          // newest booking on top
-          .sort({createdAt:-1}) 
-          
-          return NextResponse.json(
-            bookings,
-            {status:200}
-          )
+        const session = await auth()
+        // only a logged-in partner sees his bookings
+        if (!session?.user?.email || session.user.role !== "partner") {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
+        }
+        // find this partner by email
+        const driver = await User.findOne({ email: session.user.email })
+        if (!driver) {
+            return NextResponse.json({ message: "partner not found" }, { status: 400 })
+        }
+        // only his bookings, not everyone's
+        // populate brings full user and vehicle data
+        // otp fields never go out in json
+        const bookings = await Booking.find({ driver: driver._id })
+            .select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires")
+            .populate({ path: "user", select: "-password -otp -otpExpiresAt" })
+            .populate({ path: "driver", select: "-password -otp -otpExpiresAt" })
+            .populate("vehicle")
+            // newest booking on top
+            .sort({ createdAt: -1 })
+        return NextResponse.json(bookings, { status: 200 })
     } catch (error) {
-        return NextResponse.json({ message: `get bookings for partner error ${error}`}
-                        , { status: 400 }
-                    )
+        return NextResponse.json(
+            { message: `get bookings for partner error ${error}` },
+            { status: 400 }
+        )
     }
 }

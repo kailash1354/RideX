@@ -19,7 +19,14 @@ export async function POST(req:NextRequest) {
 const {bookingId}=await req.json()
 
 // populate gives full objects, not just ids
-const booking=await Booking.findById(bookingId).populate("user vehicle driver")
+const me=await User.findOne({email:session.user.email})
+const booking=await Booking.findById(bookingId).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires").populate("user vehicle driver")
+// only rider or driver of this booking can see it
+const riderId=(booking?.user as any)?._id?.toString()
+const driverId=(booking?.driver as any)?._id?.toString()
+if(!booking || (riderId!==me?._id.toString() && driverId!==me?._id.toString())){
+    return NextResponse.json({message:"booking not found"},{status:404})
+}
 
 return NextResponse.json(booking
                 , { status: 200 }

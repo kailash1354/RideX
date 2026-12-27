@@ -28,20 +28,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // runs when user submits email login
       async authorize(credentials, request) {
         if (!credentials.email || !credentials.password) {
-          throw Error("missing credentials");
+          return null;
         }
-        const email = credentials.email;
+        const email = String(credentials.email).trim().toLowerCase();
         const password = credentials.password as string;
         // find the user, then match the password
         await connectDb();
-        const user = await User.findOne({ email });
-        if (!user) {
-          throw Error("user doesn't exist!");
+        // password is hidden, ask for it here
+        const user = await User.findOne({ email }).select("+password");
+        // no user, Google-only user, or email not verified
+        if (!user || !user.password || !user.isEmailVerified) {
+          return null;
         }
         // password in db is hashed, compare with bcrypt
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
-          throw Error("incorrect Password");
+          return null;
         }
         return {
           id: user._id,
@@ -62,11 +64,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // first Google login, make a new user
       if (account?.provider == "google") {
         await connectDb();
-        const dbUser = await User.findOne({ email: user.email });
+        const email = user.email?.trim().toLowerCase();
+        if (!email) {
+          return false;
+        }
+        let dbUser = await User.findOne({ email });
         if (!dbUser) {
-          await User.create({
+          // Google already checked this email
+          dbUser = await User.create({
             name: user.name,
-            email: user.email,
+            email,
+            isEmailVerified: true,
           });
         }
 
@@ -98,8 +106,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
   pages: {
-    signIn: "/signin",
-    error: "/signin",
+    signIn: "/",
+    error: "/",
   },
   session: {
     // login stays for 10 days

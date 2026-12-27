@@ -15,11 +15,14 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
 // get session and user on the server itself
 const session=await auth()
-  // connect DB before finding user
-  await connectDb()
-  const user=await User.findOne({email:session?.user?.email})
+  // only ask db when someone is logged in
+  let user=null
+  if(session?.user?.email){
+    await connectDb()
+    user=await User.findOne({email:session.user.email})
+  }
  // make it a plain object so components can use it
- const plainUser = JSON.parse(JSON.stringify(user))
+ const plainUser = user ? JSON.parse(JSON.stringify(user)) : null
   return (
    <div className="w-full min-h-screen bg-white">
     {/* keeps partner location updated */}

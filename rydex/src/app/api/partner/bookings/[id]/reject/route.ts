@@ -1,48 +1,60 @@
 // partner rejected the ride
+import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
+import User from "@/models/user.model";
 import axios from "axios";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(
+// POST only, reject changes data so GET is wrong
+export async function POST(
     req: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
-        // booking id from url
+        // only a logged-in partner can reject
+        const session = await auth()
+        if (!session?.user?.email || session.user.role !== "partner") {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
+        }
         const id = (await context.params).id
         await connectDb()
+        const me = await User.findOne({ email: session.user.email })
         const booking = await Booking.findById(id)
-
-        // not found, or not pending anymore
-        if (!booking || booking.bookingStatus !== "requested") {
-            return NextResponse.json(
-                { message: "invalid" },
-                { status: 400 }
-            )
+        if (!me || !booking) {
+            return NextResponse.json({ message: "invalid" }, { status: 400 })
         }
-
+        // only the driver this ride was sent to
+        if (booking.driver.toString() !== me._id.toString()) {
+            return NextResponse.json({ message: "unauthorized" }, { status: 403 })
+        }
+        // double tap, already rejected, say ok again
+        if (booking.bookingStatus === "rejected") {
+            return NextResponse.json({ success: "true" }, { status: 200 })
+        }
+        // not pending anymore, do nothing
+        if (booking.bookingStatus !== "requested") {
+            return NextResponse.json({ message: "invalid" }, { status: 400 })
+        }
         // status goes requested to rejected
-        booking.bookingStatus="rejected"
-       
+        booking.bookingStatus = "rejected"
         await booking.save()
-
- // tell user on socket right away
- // user screen shows rejected, no refresh
- await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`,{
-           event:"reject-booking",
-           userId:booking.user,
-           data:booking.bookingStatus
-        })
-
-         return NextResponse.json(
-                { success: "true" },
-                { status: 200 }
-            )
+        // tell user on socket right away
+        // socket down should not fail the reject
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER_URL}/emit`, {
+                event: "reject-booking",
+                userId: booking.user,
+                data: booking.bookingStatus
+            }, { timeout: 4000 })
+        } catch (e) {
+            // ping failed, reject is still saved
+        }
+        return NextResponse.json({ success: "true" }, { status: 200 })
     } catch (error) {
- return NextResponse.json(
-                { message: `reject booking error ${error}` },
-                { status: 500 }
-            )
+        return NextResponse.json(
+            { message: `reject booking error ${error}` },
+            { status: 500 }
+        )
     }
 }

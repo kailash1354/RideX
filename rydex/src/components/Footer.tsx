@@ -19,18 +19,17 @@ function Footer() {
             <h2 className='text-2xl font-bold tracking-wide'>RideX</h2>
             <p className='mt-4 text-gray-400 text-sm leading-relaxed'>Book any vehicle — from bikes to trucks. Trusted owners. Transparent pricing.</p>
 
-            {/* social links are dummy for now */}
+            {/* social icons only, no links yet */}
             <div className='flex gap-4 mt-6'>
               {/* one round button per social icon */}
               {[Facebook, Instagram, Twitter, Linkedin].map((Icon, i) => (
-                <motion.a
+                <motion.span
                   key={i}
                   whileHover={{ y: -3 }}
-                  href="#"
                   className="w-10 h-10 flex items-center justify-center rounded-full border border-white/20 hover:bg-white hover:text-black transition"
                 >
                   <Icon size={18}/>
-                </motion.a>
+                </motion.span>
               ))}
             </div>
           </div>

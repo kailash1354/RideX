@@ -21,7 +21,7 @@ export async function GET(req:NextRequest) {
 
           // only my bookings, driver + vehicle filled in
           // -1 sort, new booking first
-          const bookings=await Booking.find({user:user._id}).populate("user driver vehicle")
+          const bookings=await Booking.find({user:user?._id}).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires").populate("user driver vehicle")
           .sort({createdAt:-1}) 
           
           

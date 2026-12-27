@@ -67,7 +67,7 @@ function page() {
     // accept makes it his ride, go to bookings
     const handleAccept=async (id:string)=>{
         try {
-           const {data}=await axios.get(`/api/partner/bookings/${id}/accept`) 
+           const {data}=await axios.post(`/api/partner/bookings/${id}/accept`) 
            router.push("/partner/bookings")
 
         } catch (error) {
@@ -79,7 +79,7 @@ function page() {
     // reject just reloads so it leaves the list
     const handleReject=async (id:string)=>{
         try {
-           const {data}=await axios.get(`/api/partner/bookings/${id}/reject`) 
+           const {data}=await axios.post(`/api/partner/bookings/${id}/reject`) 
            window.location.reload()
         } catch (error) {
         }

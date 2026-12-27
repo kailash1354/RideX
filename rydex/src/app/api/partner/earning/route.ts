@@ -8,9 +8,17 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
     try {
-        await connectDb()
          const session=await auth()
-         const driver=await User.findOne({email:session?.user?.email})
+         // need login first
+         if (!session?.user?.email) {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
+         }
+        await connectDb()
+         // only own earning, by session email
+         const driver=await User.findOne({email:session.user.email})
+         if (!driver) {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
+         }
         // start date, 7 days back
         const sevenDaysAgo=new Date()
         sevenDaysAgo.setDate(sevenDaysAgo.getDate()-7)

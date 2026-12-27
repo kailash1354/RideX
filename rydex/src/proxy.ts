@@ -23,13 +23,16 @@ export async function proxy(req: NextRequest) {
     if (PUBLIC_ROUTES.includes(pathname)) {
         return NextResponse.next()
     }
-    if (pathname.startsWith("/api/auth")) {
+    if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) {
         return NextResponse.next()
     }
 
-    // no login, send back home
     const session = await auth()
-    if (!session) {
+    // no login: api gets 401 json, pages go home
+    if (!session || !session.user) {
+        if (pathname.startsWith("/api")) {
+            return Response.json({ message: "unauthorized" }, { status: 401 })
+        }
         return NextResponse.redirect(new URL("/", req.url))
     }
 
@@ -49,15 +52,6 @@ export async function proxy(req: NextRequest) {
          }
         if (role != "partner") {
             return NextResponse.redirect(new URL("/", req.url))
-        }
-    }
-
-    // api calls get 401, not a redirect
-    if (pathname.startsWith("/api")) {
-        if (!session || !session.user) {
-            return Response.json({
-                message: "unauthorize"
-            }, { status: 401 })
         }
     }
 

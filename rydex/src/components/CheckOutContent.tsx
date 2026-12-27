@@ -37,7 +37,8 @@ function CheckOutContent() {
   const driverId = params.get("driverId") || ""
   const vehicleId = params.get("vehicleId") || ""
   const fare = params.get("fare") || ""
-  const { Icon, label } = VEHICLE_META[vehicle]
+  // bad vehicle in url should not crash the page
+  const { Icon, label } = VEHICLE_META[vehicle] ?? { label: "Vehicle", Icon: Car }
   // loading spinner, status picks the screen, booking is saved here
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState<Status>("idle")
@@ -47,6 +48,8 @@ function CheckOutContent() {
 
   // tap request and the booking is created
   const handleRequestBooking = async () => {
+    // already sending, ignore extra taps
+    if (loading) return
     setLoading(true)
     try {
       // send the ride request to backend
@@ -124,8 +127,8 @@ function CheckOutContent() {
 
   // cash or online, both confirm from here
   const handleConfirmPayment = async () => {
-    // no booking yet, nothing to pay
-    if (!booking || !paymentMethod) return;
+    // no booking yet, nothing to pay; ignore extra taps while paying
+    if (!booking || !paymentMethod || loading) return;
     setLoading(true)
     try {
 
@@ -134,6 +137,8 @@ function CheckOutContent() {
         const razorpayLoaded = await loadRazorpayScript()
         if (!razorpayLoaded) {
           alert("razorpay script failed to load")
+          setLoading(false)
+          return
         }
 
         // backend makes the payment order first
@@ -154,20 +159,29 @@ function CheckOutContent() {
           order_id: data.orderId,
           // verify with backend after payment
           handler: async function (response: any) {
-            const { data } = await axios.post("/api/payment/verify", {
-              bookingId: booking._id,
-              ...response
-            })
-            setLoading(false)
+            try {
+              const { data } = await axios.post("/api/payment/verify", {
+                bookingId: booking._id,
+                ...response
+              })
+              setLoading(false)
 
-            // payment verified, go to live ride
-            if (data.success) {
-              setStatus("confirmed")
-              window.location.href = `/ride/${booking._id}`
+              // payment verified, go to live ride
+              if (data.success) {
+                setStatus("confirmed")
+                window.location.href = `/user/ride/${booking._id}`
+              }
+            } catch (error) {
+              // verify failed, unlock the pay button
+              setLoading(false)
+            }
+          },
+          modal: {
+            // user closed razorpay popup, stop the spinner
+            ondismiss: function () {
+              setLoading(false)
             }
           }
-
-
 
         })
 
@@ -177,7 +191,7 @@ function CheckOutContent() {
         // cash means no online payment
       } else {
         // tell backend this cash ride is confirmed
-        const { data } = await axios.get(`/api/booking/${booking._id}/confirm`)
+        const { data } = await axios.post(`/api/booking/${booking._id}/confirm`)
         setLoading(false)
         if (data.success) {
           setStatus("confirmed")
@@ -207,7 +221,7 @@ function CheckOutContent() {
   // user cancels while waiting for driver
   const handleCancel = async () => {
     try {
-      const { data } = await axios.get(`/api/booking/${booking._id}/cancel`)
+      const { data } = await axios.post(`/api/booking/${booking._id}/cancel`)
      setStatus("idle")
     } catch (error) {
     }
@@ -228,6 +242,23 @@ function CheckOutContent() {
     // clear timer if user leaves early
     return () => { clearTimeout(t) }
   }, [status])
+  // no valid vehicle picked, ask user to search again
+  if (!VEHICLE_META[vehicle]) {
+    return (
+      <div className='min-h-screen bg-zinc-100 px-4 py-12 flex items-center justify-center'>
+        <div className='bg-white rounded-3xl border border-zinc-200 p-8 text-center max-w-md'>
+          <h1 className='text-2xl font-black text-zinc-900 mb-2'>No vehicle selected</h1>
+          <p className='text-zinc-500 text-sm mb-6'>Please pick a vehicle first, then come back to checkout.</p>
+          <button
+            onClick={() => router.push("/user/search")}
+            className="bg-zinc-900 hover:bg-black text-white font-black text-sm px-6 py-3 rounded-2xl"
+          >
+            Search Vehicles
+          </button>
+        </div>
+      </div>
+    )
+  }
   // left card is ride summary, right card changes with status
   return (
     <div className='min-h-screen bg-zinc-100 px-4 py-12'>
@@ -360,9 +391,12 @@ function CheckOutContent() {
                       whileTap={{ scale: 0.97 }}
                       whileHover={{ scale: 1.02 }}
                       onClick={handleRequestBooking}
+                      disabled={loading}
                       className="w-full h-14 mt-8 bg-zinc-900 hover:bg-black disabled:opacity-40 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 transition-colors shadow-md"
                     >
-                      <span >Request Ride </span><ArrowRight size={15} />
+                      {loading
+                        ? <Loader2 size={17} className="animate-spin" />
+                        : <><span >Request Ride </span><ArrowRight size={15} /></>}
                     </motion.button>
 
                   </motion.div>
@@ -504,7 +538,7 @@ function CheckOutContent() {
                       whileTap={{ scale: 0.97 }}
                       onClick={handleConfirmPayment}
                       whileHover={paymentMethod ? { scale: 1.02 } : {}}
-                      disabled={!paymentMethod}
+                      disabled={!paymentMethod || loading}
                       className="w-full h-14 bg-zinc-900 hover:bg-black disabled:opacity-30 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 transition-colors shadow-md mt-auto"
                     >
                       {loading
@@ -573,7 +607,7 @@ initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ dela
                     transition={{ delay: 0.5 }}
                       whileTap={{ scale: 0.97 }} 
                       whileHover={{ scale: 1.03 }}
-                      onClick={() => { window.location.href = `/ride/${booking._id}`; }}
+                      onClick={() => { window.location.href = `/user/ride/${booking._id}`; }}
                       className="flex items-center gap-2.5 bg-zinc-900 hover:bg-black text-white font-black text-sm px-8 py-4 rounded-2xl transition-colors shadow-md"
                     >
                       Track Your Ride <ArrowRight size={16}/>

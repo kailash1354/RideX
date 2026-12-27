@@ -7,7 +7,22 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
     try {
-        const { name, email, password } = await req.json()
+        let { name, email, password } = await req.json()
+        // email and password must be text
+        if (typeof email !== "string" || typeof password !== "string") {
+            return NextResponse.json(
+                { message: "email and password are required" },
+                { status: 400 }
+            )
+        }
+        // one email, one way to write it
+        email = email.trim().toLowerCase()
+        if (password.length < 6) {
+            return NextResponse.json(
+                { message: "password must be at least 6 characters" },
+                { status: 400 }
+            )
+        }
         await connectDb()
         // email already registered?
         let user = await User.findOne({ email })
@@ -20,15 +35,6 @@ export async function POST(req: NextRequest) {
         // 6 digit otp, valid for 10 minutes
         const otp=Math.floor(100000+Math.random()*900000).toString()
         const otpExpiresAt=new Date(Date.now()+10*60*1000)
-
-
-          if (password.length<6) {
-            return NextResponse.json(
-                { message: "password must be at least 6 characters" },
-                { status: 400 }
-            )
-        }
-
 
 
         // never save plain password, hash it first
@@ -57,8 +63,9 @@ export async function POST(req: NextRequest) {
        
 
         
+        // never send user doc, otp or hash back
         return NextResponse.json(
-            user,
+            { message: "otp sent" },
             { status: 201 }
         )
 

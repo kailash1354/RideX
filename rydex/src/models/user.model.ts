@@ -47,6 +47,8 @@ email:{
 },
 password:{
     type:String,
+    // hidden by default, ask with +password
+    select:false,
 },
 // role decides which pages he can open
 role:{
@@ -91,7 +93,9 @@ videoKycRejectionReason:{
 },
 // email otp and its expiry time
 otp:{
-    type:String
+    type:String,
+    // hidden by default, ask with +otp
+    select:false
 },
 otpExpiresAt:{
     type:Date

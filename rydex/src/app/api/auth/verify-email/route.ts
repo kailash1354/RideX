@@ -7,15 +7,17 @@ export async function POST(req: Request) {
     try {
         await connectDb()
         // email and otp user typed
-        const { email, otp } = await req.json()
-        if (!email && !otp) {
+        let { email, otp } = await req.json()
+        if (typeof email !== "string" || !email || !otp) {
             return Response.json(
                 { message: "email and otp is required" },
                 { status: 400 }
             )
         }
 
-        let user = await User.findOne({ email })
+        email = email.trim().toLowerCase()
+        // otp is hidden, ask for it here
+        let user = await User.findOne({ email }).select("+otp")
         if (!user) {
             return Response.json(
                 { message: "user not found" },

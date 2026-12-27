@@ -46,7 +46,7 @@ function AuthModal({ open, onClose }: propType) {
     } catch (error: any) {
       setLoading(false);
       // show server message, like email already used
-      setErr(error.response.data.message ?? "something went wrong");
+      setErr(error.response?.data?.message ?? "something went wrong");
     }
   };
   // join the 6 otp boxes and verify
@@ -64,24 +64,32 @@ function AuthModal({ open, onClose }: propType) {
       setLoading(false);
     } catch (error: any) {
       setLoading(false);
-      setErr(error.response.data.message ?? "something went wrong");
+      setErr(error.response?.data?.message ?? "something went wrong");
     }
   };
 
   // email and password login
   const handleLogin = async () => {
     setLoading(true);
-    // nextauth checks email and password
-    const res = await signIn("credentials", {
-      email,
-      password,
-      // stay on page, no auto redirect
-      redirect: false,
-    });
-    setLoading(false);
-    // wrong password, show error
-    if (res?.error) {
-      setErr("invalid email or password");
+    setErr("");
+    try {
+      // nextauth checks email and password
+      const res = await signIn("credentials", {
+        email,
+        password,
+        // stay on page, no auto redirect
+        redirect: false,
+      });
+      setLoading(false);
+      // wrong password, show error
+      if (res?.error) {
+        setErr("invalid email or password");
+        return;
+      }
+    } catch (error) {
+      // login failed, stop spinner and show error
+      setLoading(false);
+      setErr("something went wrong, please try again");
       return;
     }
     // full reload home, role page (admin/partner) opens
@@ -91,9 +99,13 @@ function AuthModal({ open, onClose }: propType) {
 
   // google button, back to home after login
   const handleGoogleLogin = async () => {
-    await signIn("google", {
-      callbackUrl: "/",
-    });
+    try {
+      await signIn("google", {
+        callbackUrl: "/",
+      });
+    } catch (error) {
+      setErr("google login failed, please try again");
+    }
   };
 
   // type one digit, focus moves to next box
@@ -203,8 +215,11 @@ function AuthModal({ open, onClose }: propType) {
                           />
                         </div>
 
+                        {err && <p className="text-red-500 ">*{err}</p>}
+
                         <button
                           className="w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition flex justify-center items-center"
+                          disabled={loading}
                           onClick={handleLogin}
                         >
                           {!loading ? (
@@ -222,7 +237,7 @@ function AuthModal({ open, onClose }: propType) {
                         {" "}
                         Don’t have an account?{" "}
                         <div
-                          onClick={() => setStep("signup")}
+                          onClick={() => { setErr(""); setStep("signup"); }}
                           className="text-black font-medium hover:underline"
                         >
                           Sign Up
@@ -291,7 +306,7 @@ function AuthModal({ open, onClose }: propType) {
                         {" "}
                         Already have an account?{" "}
                         <div
-                          onClick={() => setStep("login")}
+                          onClick={() => { setErr(""); setStep("login"); }}
                           className="text-black font-medium hover:underline"
                         >
                           Login

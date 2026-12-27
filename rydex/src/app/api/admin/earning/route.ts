@@ -1,4 +1,5 @@
 // admin commission of last 7 days, date wise
+import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import { object } from "motion/react-client";
@@ -6,6 +7,14 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
     try {
+        // only admin can see admin earning
+        const session = await auth()
+        if (!session?.user?.email) {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
+        }
+        if (session.user.role !== "admin") {
+            return NextResponse.json({ message: "forbidden" }, { status: 403 })
+        }
         await connectDb()
          
         const sevenDaysAgo=new Date()

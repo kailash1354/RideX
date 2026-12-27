@@ -1,49 +1,90 @@
 // check payment by matching signature
 // in: payment ids + signature, out: confirmed
+import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto"
 import Booking from "@/models/booking.model";
+import User from "@/models/user.model";
+
 export async function POST(req: NextRequest) {
     try {
+        // only a logged-in rider can verify his payment
+        const session = await auth()
+        if (!session?.user?.email || session.user.role !== "user") {
+            return NextResponse.json(
+                { success: false, message: "unauthorized" },
+                { status: 401 }
+            )
+        }
         await connectDb()
         const { bookingId, razorpay_payment_id, razorpay_signature, razorpay_order_id } = await req.json()
+        const me = await User.findOne({ email: session.user.email })
+        const booking = await Booking.findById(bookingId)
+        if (!me || !booking) {
+            return NextResponse.json(
+                { success: false, message: "booking is not found." },
+                { status: 400 }
+            )
+        }
+        // only his own booking, not someone else's
+        if (booking.user.toString() !== me._id.toString()) {
+            return NextResponse.json(
+                { success: false, message: "unauthorized" },
+                { status: 403 }
+            )
+        }
+        // order must be the one we made for this booking
+        if (!booking.razorpayOrderId || razorpay_order_id !== booking.razorpayOrderId) {
+            return NextResponse.json(
+                { success: false, message: "invalid order" },
+                { status: 400 }
+            )
+        }
         // make my signature, match with Razorpay
         const hmac = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!);
         hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
         const generated_signature = hmac.digest("hex");
-
-        // no match, do not trust this payment
-        if (generated_signature !== razorpay_signature) {
-            return NextResponse.json({ success: false, message: "invalid signature" })
-        }
-        const booking = await Booking.findById(bookingId)
-        if (!booking) {
+        // timing safe compare, length guard first
+        const a = Buffer.from(generated_signature)
+        const b = Buffer.from(String(razorpay_signature || ""))
+        if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
             return NextResponse.json(
-                { success: false, message: "booking is not found." }
+                { success: false, message: "invalid signature" },
+                { status: 400 }
+            )
+        }
+        // double submit, already paid, say ok, do not mark again
+        if (booking.bookingStatus === "confirmed" && booking.paymentStatus === "paid") {
+            return NextResponse.json(
+                { success: true, adminCommission: booking.adminCommission, partnerAmount: booking.partnerAmount },
+                { status: 200 }
+            )
+        }
+        // pay verify only while payment is awaited
+        if (booking.bookingStatus !== "awaiting_payment") {
+            return NextResponse.json(
+                { success: false, message: "invalid" },
+                { status: 400 }
             )
         }
         // 10% for platform, rest for partner
-        const adminCommission=booking.fare*0.10
-        const partnerAmount=booking.fare-adminCommission
-        booking.adminCommission=adminCommission
-        booking.partnerAmount=partnerAmount
-        // signature ok, ride is confirmed
-        booking.paymentStatus="paid"
+        const adminCommission = booking.fare * 0.10
+        const partnerAmount = booking.fare - adminCommission
+        booking.adminCommission = adminCommission
+        booking.partnerAmount = partnerAmount
+        // signature ok, ride is confirmed, paid once
+        booking.paymentStatus = "paid"
         booking.bookingStatus = "confirmed"
         await booking.save()
-
-         return NextResponse.json(
-                { success: true, adminCommission,partnerAmount },
-                { status: 200 }
-            )
-
-
-
+        return NextResponse.json(
+            { success: true, adminCommission, partnerAmount },
+            { status: 200 }
+        )
     } catch (error) {
- return NextResponse.json(
-                { success: false, message:`verify payment error ${error}`},
-                { status: 500 }
-            )
+        return NextResponse.json(
+            { success: false, message: `verify payment error ${error}` },
+            { status: 500 }
+        )
     }
 }

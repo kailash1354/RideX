@@ -80,8 +80,10 @@ function PartnerDashboard() {
         }
     }
 
+    // fully live, last step also counts as done
+    const isLive = activeStep == 8 && vehicleData?.status == "approved"
     // how full the progress line looks
-    const progressPercentage = ((activeStep - 1) / (TOTAL_STEPS - 1)) * 100
+    const progressPercentage = isLive ? 100 : ((activeStep - 1) / (TOTAL_STEPS - 1)) * 100
     return (
         <div className='min-h-screen bg-linear-to-br from-gray-100 to-gray-200 px-4 pt-28 pb-20'>
             <div className='max-w-7xl mx-auto space-y-16'>
@@ -105,7 +107,7 @@ function PartnerDashboard() {
                             {/* each step circle, done, active or locked */}
                             {STEPS.map((s, index) => {
                                 // done, current, or still locked
-                                const completed = s.id < activeStep
+                                const completed = s.id < activeStep || (isLive && s.id == 8)
                                 const active = s.id == activeStep
                                 const locked = s.id > activeStep
 
@@ -247,7 +249,9 @@ function PartnerDashboard() {
             🚀 You're Live
         </h2>
 
-        <button className='mt-6 bg-white text-black px-6 py-3 rounded-xl font-semibold flex items-center gap-2'>
+        <button
+            onClick={() => router.push("/partner/bookings")}
+            className='mt-6 bg-white text-black px-6 py-3 rounded-xl font-semibold flex items-center gap-2'>
          Go to Bookings <ArrowRight size={16}/>
         </button>
 

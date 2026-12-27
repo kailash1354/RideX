@@ -43,6 +43,8 @@ export interface IBooking {
 
     bookingStatus: BookingStatus
     paymentStatus: PaymentStatus
+    // razorpay order made for this booking, verify must match it
+    razorpayOrderId?: string
     paymentDeadline:Date
     adminCommission: number
     partnerAmount: number
@@ -122,6 +124,10 @@ const bookingSchema = new mongoose.Schema<IBooking>({
         type:String,
         enum:["pending","paid","cash","failed"],
         default:"pending"
+    },
+    // razorpay order id, saved when payment starts
+    razorpayOrderId:{
+     type:String
     },
     // pay before this time, else booking expires
     paymentDeadline:{

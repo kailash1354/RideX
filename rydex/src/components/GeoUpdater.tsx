@@ -6,16 +6,24 @@ import React, { useEffect, useRef } from 'react'
 function GeoUpdater({userId}:{userId:string}) {
 
     const socketRef=useRef<any>(null)
-    
+
     // start watching location once user id is ready
     useEffect(()=>{
     if(!userId)return;
-    if(!navigator.geolocation)return;
-    
+
     // connect socket and tell server who this is
     socketRef.current=getSocket()
-     socketRef.current.emit("identity",userId)
-  
+    const socket=socketRef.current
+    const sendIdentity=()=>socket.emit("identity",userId)
+    // send now, and again on every reconnect
+    // so server sleep / reconnect still knows this user
+    sendIdentity()
+    socket.on("connect",sendIdentity)
+
+    if(!navigator.geolocation){
+        return ()=>{socket.off("connect",sendIdentity)}
+    }
+
      // location changed, send new point
      const watcher=navigator.geolocation.watchPosition(({coords})=>{
         // send fresh lat/long to server over socket
@@ -31,11 +39,14 @@ function GeoUpdater({userId}:{userId:string}) {
         enableHighAccuracy:true,
         maximumAge:5000
      }
-    
+
     )
 
-    // stop watching when component closes
-    return ()=>{navigator.geolocation.clearWatch(watcher)}
+    // stop watching and remove listener when component closes
+    return ()=>{
+        navigator.geolocation.clearWatch(watcher)
+        socket.off("connect",sendIdentity)
+    }
 
 
     },[userId])
