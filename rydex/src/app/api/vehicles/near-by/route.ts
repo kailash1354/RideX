@@ -43,8 +43,19 @@ export async function POST(req:NextRequest) {
             }
         })
 
+        // nobody within 25km, fall back to any online approved partner
+        // small town demo: one live driver should still show up
+        let found=partners
+        if(found.length==0){
+            found=await User.find({
+                role:"partner",
+                isOnline:true,
+                partnerStatus:"approved"
+            }).limit(20)
+        }
+
         // keep only ids, vehicles link by owner id
-        const partnerIds=partners.map(p=>p._id)
+        const partnerIds=found.map(p=>p._id)
 
         // nobody near, send empty list not error
         if(partnerIds.length==0){
