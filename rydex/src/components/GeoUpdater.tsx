@@ -2,8 +2,13 @@
 // sends live location, shows nothing
 import { getSocket } from '@/lib/socket';
 import React, { useEffect, useRef } from 'react'
+import { useSelector } from 'react-redux'
+import { RootState } from '@/redux/store'
 
-function GeoUpdater({userId}:{userId:string}) {
+function GeoUpdater({userId:propUserId}:{userId?:string}) {
+    // id from prop on home, else from redux on every other page
+    const { userData } = useSelector((state: RootState) => state.user)
+    const userId = propUserId || userData?._id
 
     const socketRef=useRef<any>(null)
 

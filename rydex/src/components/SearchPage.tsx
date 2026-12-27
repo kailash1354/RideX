@@ -70,8 +70,15 @@ function SearchPage() {
             const { data } = await axios.post("/api/vehicles/near-by", {
                 latitude, longitude, vehicleType
             })
-            // save list, cards render from this
-            setVehicles(Array.isArray(data) ? data : [])
+            let list = Array.isArray(data) ? data : []
+            // no vehicle of chosen type near, show other types instead of empty
+            if (list.length === 0 && vehicleType) {
+                const all = await axios.post("/api/vehicles/near-by", {
+                    latitude, longitude, vehicleType: null
+                })
+                list = Array.isArray(all.data) ? all.data : []
+            }
+            setVehicles(list)
             setLoading(false)
         } catch (error) {
             setVehicles([])

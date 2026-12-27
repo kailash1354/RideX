@@ -2,7 +2,6 @@
 import { auth } from "@/auth";
 import AdminDashboard from "@/components/AdminDashboard";
 import Footer from "@/components/Footer";
-import GeoUpdater from "@/components/GeoUpdater";
 import Nav from "@/components/Nav";
 import PartnerDashboard from "@/components/PartnerDashboard";
 import PublicHome from "@/components/PublicHome";
@@ -25,8 +24,6 @@ const session=await auth()
  const plainUser = user ? JSON.parse(JSON.stringify(user)) : null
   return (
    <div className="w-full min-h-screen bg-white">
-    {/* keeps partner location updated */}
-    <GeoUpdater userId={plainUser?._id}/>
     {/* partner, admin, or public home by role */}
     {(plainUser?.role ?? session?.user?.role)=="partner"
     ?

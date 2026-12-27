@@ -5,6 +5,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Provider from "@/lib/Provider";
 import ReduxProvider from "@/redux/ReduxProvider";
 import InitUser from "@/InitUser";
+import GeoUpdater from "@/components/GeoUpdater";
 import "./globals.css";
 // leaflet css for the map, tiles break without it
 import "leaflet/dist/leaflet.css";
@@ -40,6 +41,8 @@ export default function RootLayout({
           <ReduxProvider>
             {/* loads logged in user, then page */}
             <InitUser/>
+            {/* partner stays online + located on every page */}
+            <GeoUpdater/>
   {children}
           </ReduxProvider>
         </Provider>

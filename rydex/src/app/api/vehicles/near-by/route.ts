@@ -20,14 +20,14 @@ export async function POST(req:NextRequest) {
         }
         // type is optional, but if sent it must be a real type
         const types=["bike","car","loading","truck","auto"]
-        if(vehicleType!=null&&!types.includes(vehicleType)){
+        if(vehicleType&&!types.includes(vehicleType)){
             return NextResponse.json(
                 {message:"invalid vehicle type"},
                 {status:400}
             )
         }
 
-        // online approved partners within 10km
+        // online approved partners within 25km
         const partners=await User.find({
             role:"partner",
             isOnline:true,
@@ -38,7 +38,7 @@ export async function POST(req:NextRequest) {
                         type:"Point",
                         coordinates:[longitude,latitude] // longitude first, do not flip it
                     },
-                    $maxDistance:10000 // in meters, so this is 10km
+                    $maxDistance:25000 // in meters, so this is 25km
                 }
             }
         })
