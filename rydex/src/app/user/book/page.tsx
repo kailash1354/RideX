@@ -1,6 +1,6 @@
 'use client'
 // booking form, vehicle, mobile, pickup, drop
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowLeft, Bike, Car, CheckCircle, ChevronRight, LocateFixed, MapPin, Navigation, Phone, Truck } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -38,6 +38,11 @@ function page() {
   const router = useRouter()
   // picked vehicle, mobile, pickup and drop text
   const [vehicle, setVehicle] = useState<vehicleType>()
+  // category card on home can preselect vehicle, ?vehicle=bike
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("vehicle")
+    if (v && VEHICLES.some((x) => x.id === v)) setVehicle(v as vehicleType)
+  }, [])
   const [mobile, setMobile] = useState("")
   const [pickUp, setPickUp] = useState("")
   const [drop, setDrop] = useState("")

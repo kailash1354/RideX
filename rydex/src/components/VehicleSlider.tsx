@@ -7,12 +7,12 @@ import { div } from 'motion/react-client';
 
 // fixed category cards shown on home page
 const VEHICLE_CATEGORIES = [
-  { title: "All Vehicles", desc: "Browse the full fleet", Icon: CarTaxiFront, tag: "Popular" },
-  { title: "Bikes", desc: "Fast & affordable rides", Icon: Bike, tag: "Quick" },
-  { title: "Cars", desc: "Comfortable city travel", Icon: Car, tag: "Comfort" },
-  { title: "SUVs", desc: "Premium & spacious", Icon: Car, tag: "Premium" },
-  { title: "Vans", desc: "Family & group transport", Icon: Bus, tag: "Family" },
-  { title: "Trucks", desc: "Heavy & commercial transport", Icon: Truck, tag: "Cargo" },
+  { title: "All Vehicles", desc: "Browse the full fleet", Icon: CarTaxiFront, tag: "Popular", type: "" },
+  { title: "Bikes", desc: "Fast & affordable rides", Icon: Bike, tag: "Quick", type: "bike" },
+  { title: "Cars", desc: "Comfortable city travel", Icon: Car, tag: "Comfort", type: "car" },
+  { title: "SUVs", desc: "Premium & spacious", Icon: Car, tag: "Premium", type: "car" },
+  { title: "Vans", desc: "Family & group transport", Icon: Bus, tag: "Family", type: "loading" },
+  { title: "Trucks", desc: "Heavy & commercial transport", Icon: Truck, tag: "Cargo", type: "truck" },
 ];
 
 function VehicleSlider() {
@@ -97,7 +97,7 @@ function VehicleSlider() {
                     initial={{ opacity: 0, y: 28 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 + i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                    onClick={() => router.push("/user/book")}
+                    onClick={() => router.push(c.type ? `/user/book?vehicle=${c.type}` : "/user/book")}
                     onHoverStart={() => setHovered(i)}
                     onHoverEnd={() => setHovered(null)}
                     whileHover={{ y: -8 }}
