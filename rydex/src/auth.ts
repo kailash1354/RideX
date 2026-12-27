@@ -87,10 +87,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     // put id and role in the token
     async jwt({ token, user }) {
       if (user) {
+        // fresh login, take fields from user
         ((token.name = user.name),
           (token.id = user.id),
           (token.email = user.email),
           (token.role = user.role));
+      } else if (token.email) {
+        // old token, role may have changed in db
+        // refresh it, so partner/admin access updates
+        try {
+          await connectDb();
+          const dbUser = await User.findOne({ email: token.email }).select("role");
+          if (dbUser?.role) {
+            token.role = dbUser.role;
+          }
+        } catch (e) {
+          // db failed, keep old token, do not break login
+        }
       }
       return token;
     },

@@ -45,11 +45,13 @@ function SearchPage() {
     const [drop, setDrop] = useState(params.get("drop") || "")
     // route distance from map, used for fare
     const [km, setKm] = useState<number>(0)
-    const mobile = params.get("mobile")
-    const pickUpLat = Number(params.get("pickuplat"))
-    const pickUpLon = Number(params.get("pickuplon"))
-    const dropLat = Number(params.get("droplat"))
-    const dropLon = Number(params.get("droplon"))
+    const mobile = params.get("mobile") || ""
+    // coords start from url, then follow the dragged pins
+    // search and booking below use these state values, never stale url ones
+    const [pickUpLat, setPickUpLat] = useState(Number(params.get("pickuplat")))
+    const [pickUpLon, setPickUpLon] = useState(Number(params.get("pickuplon")))
+    const [dropLat, setDropLat] = useState(Number(params.get("droplat")))
+    const [dropLon, setDropLon] = useState(Number(params.get("droplon")))
     const vehicle = params.get("vehicle") || ""
     // nearby vehicles returned by backend
     const [vehicles, setVehicles] = useState<IVehicle[]>([])
@@ -57,6 +59,11 @@ function SearchPage() {
     const meta = VEHICLE_META[vehicle]
     // ask backend for vehicles near pickup
     const getNearByVehicles = async (latitude: number, longitude: number, vehicleType: string | null) => {
+        // no real pickup point, do not search around 0,0
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || (latitude === 0 && longitude === 0)) {
+            setVehicles([])
+            return
+        }
         // show searching state while api runs
         setLoading(true)
         try {
@@ -64,17 +71,18 @@ function SearchPage() {
                 latitude, longitude, vehicleType
             })
             // save list, cards render from this
-            setVehicles(data)
+            setVehicles(Array.isArray(data) ? data : [])
             setLoading(false)
         } catch (error) {
+            setVehicles([])
             setLoading(false)
         }
     }
 
-    // load nearby vehicles on open and pickup change
+    // load nearby vehicles on open and when pickup pin moves
     useEffect(() => {
         getNearByVehicles(pickUpLat, pickUpLon, vehicle)
-    }, [pickUpLat, pickUpLon, pickUp])
+    }, [pickUpLat, pickUpLon, vehicle])
 
     return (
         <div className='min-h-screen bg-zinc-100 text-zinc-900 overflow-x-hidden'>
@@ -94,8 +102,17 @@ function SearchPage() {
                 <SearchMap
                     pickUp={pickUp}
                     drop={drop}
-                    onChange={(p, d) => { setPickUp(p); setDrop(d) }}
+                    // dragged pin: save address and its coords together
+                    onChange={(p, d, pLat, pLon, dLat, dLon) => {
+                        setPickUp(p); setDrop(d)
+                        if (Number.isFinite(pLat)) setPickUpLat(pLat!)
+                        if (Number.isFinite(pLon)) setPickUpLon(pLon!)
+                        if (Number.isFinite(dLat)) setDropLat(dLat!)
+                        if (Number.isFinite(dLon)) setDropLon(dLon!)
+                    }}
                     onDistance={setKm}
+                    initialPickUpCoords={[Number(params.get("pickuplat")), Number(params.get("pickuplon"))]}
+                    initialDropCoords={[Number(params.get("droplat")), Number(params.get("droplon"))]}
                 />
 
             </div>
@@ -222,7 +239,7 @@ function SearchPage() {
                                     <Search size={26} className="text-zinc-400" />
                                 </div>
                                 <p className='text-zinc-900 font-bold text-base mb-1'>Vehicles Not Found</p>
-                                <p className='text-zinc-400 text-sm max-w-xs leading-relaxed'>{meta.label || "Vehicle"} drivers are available near your pickup right now.</p>
+                                <p className='text-zinc-400 text-sm max-w-xs leading-relaxed'>No {meta?.label || "vehicle"} drivers are available near your pickup right now.</p>
                                 <motion.button
                                     whileTap={{ scale: 0.95 }}
                                     onClick={() => getNearByVehicles(pickUpLat, pickUpLon, vehicle)}
@@ -258,12 +275,12 @@ function SearchPage() {
                                             driverId:v.owner,
                                             vehicleId:String(v._id),
                                             // fare = base fare + per km x distance
-                                            fare:String(Math.round(v.baseFare! + (v.pricePerKM!*km))), 
+                                            fare:String(Math.round((v.baseFare ?? 0) + ((v.pricePerKM ?? 0)*km))),
                                             pickUpLat:String(pickUpLat),
                                             pickUpLon:String(pickUpLon),
                                            dropLat:String(dropLat),
                                             dropLon:String(dropLon),
-                                            mobile:String(mobile)
+                                            mobile:mobile || ""
                                         })
                                         router.push(`/user/checkout?${url.toString()}`)
                                     }

@@ -55,7 +55,7 @@ function page() {
   // how many of 4 things are filled
   const progress = [!!vehicle, !!(mobile.length == 10), !!pickUp, !!drop].filter(Boolean).length
   // continue only when everything is filled
-  const canContinue=!!(vehicle && mobile && pickUp && drop && pickUpLat && pickUpLon && dropLat && dropLon)
+  const canContinue=!!(vehicle && mobile.length==10 && pickUp && drop && pickUpLat && pickUpLon && dropLat && dropLon)
 // address suggestions while typing
 const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:string | null)=>{
   try {
@@ -117,7 +117,7 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
           }
         })
        // fill pickup with current address
-       if(data.features.length){
+       if(data.features?.length){
         const p=data.features[0].properties
         const address=[p.name,p.street,p.city,p.state,p.country].filter(Boolean).join(",")
         setPickUp(address)
@@ -125,12 +125,14 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
         setPickUpLat(coords.latitude)
         setPickUpLon(coords.longitude)
         setPickUpSuggestions([])
-        setLocating(false)
        }
        } catch (error) {
+       } finally {
         setLocating(false)
        }
-     })
+     },
+     // permission denied / gps failed, stop the spinner
+     ()=>setLocating(false))
   }
   // form card in center of page
   return (
@@ -221,12 +223,13 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                       </div>
 
                       {/* tick on picked vehicle */}
+                      {active && (
                       <motion.div
                         initial={{ scale: 0 }} animate={{ scale: 1 }}
                         className="absolute top-2.5 right-2.5"
                       >
                         <CheckCircle size={13} className="text-white fill-white/20" />
-                      </motion.div>
+                      </motion.div>)}
 
                     </motion.div>)
                 })}
@@ -315,6 +318,9 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                     <input
                     onChange={(e)=>{
                       setPickUp(e.target.value)
+                      // text changed by hand, old pin coords no longer match
+                      // clear them so user must pick a suggestion again
+                      setPickUpLat(undefined); setPickUpLon(undefined)
                       searchAddress(e.target.value,setPickUpSuggestions)
                     }}
                     value={pickUp}
@@ -383,6 +389,8 @@ const searchAddress=async (q:string,setResults:(r:Place[])=>void,restrict?:strin
                     <input
                     onChange={(e)=>{
                       setDrop(e.target.value)
+                      // text changed by hand, old pin coords no longer match
+                      setDropLat(undefined); setDropLon(undefined)
                       searchAddress(e.target.value,setDropSuggestions,pickUpCountry)
                     }}
                     disabled={!pickUpCountry}

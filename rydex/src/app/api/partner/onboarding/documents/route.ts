@@ -37,6 +37,26 @@ export async function POST(req:NextRequest) {
                 , { status: 400 }
             )
         }
+
+        // vehicle step must be done before documents step
+        const vehicle=await Vehicle.findOne({owner:user._id})
+        if(!vehicle){
+            return Response.json({ message: "complete vehicle step first" }
+                , { status: 400 }
+            )
+        }
+
+        // only image or pdf, max 5MB each, check before any upload
+        for(const file of [aadhar,license,rc]){
+            const name=(file as File).name || ""
+            const okType=(file.type||"").startsWith("image/") || file.type==="application/pdf"
+                || (!file.type && /\.(png|jpe?g|webp|gif|pdf)$/i.test(name))
+            if(!okType || file.size>5*1024*1024){
+                return Response.json({ message: "documents must be image or pdf, max 5MB" }
+                    , { status: 400 }
+                )
+            }
+        }
         const updatePayload:any={
             status:"pending"
         }
@@ -77,13 +97,14 @@ export async function POST(req:NextRequest) {
         {upsert:true,new:true}
     )
 
+    // move forward only, re-upload never pushes steps back
     if(user.partnerOnBoardingSteps<2){
         user.partnerOnBoardingSteps=2
-    }else{
-        user.partnerOnBoardingSteps=3
     }
-    // back to pending for admin review
-    user.partnerStatus="pending"
+    // back to pending for admin review, unless already approved
+    if(user.partnerStatus!=="approved"){
+        user.partnerStatus="pending"
+    }
     
     await user.save()
 
@@ -94,8 +115,8 @@ export async function POST(req:NextRequest) {
     } catch (error) {
        
  return Response.json(
-             {message:`partner docs error ${error}`} , { status: 201 }
-            ) 
+             {message:"partner docs error"} , { status: 500 }
+            )
     }
 }
 

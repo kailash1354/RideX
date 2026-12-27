@@ -24,7 +24,7 @@ export async function GET() {
           )      
     } catch (error) {
          return Response.json(
-           {message:`partner kyc get error ${error}`},{status:500}
+           {message:"partner kyc get error"},{status:500}
           ) 
     }
 }

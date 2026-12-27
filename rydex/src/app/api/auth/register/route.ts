@@ -3,7 +3,12 @@ import connectDb from "@/lib/db";
 import { sendMail } from "@/lib/sendMail";
 import User from "@/models/user.model";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+
+// last otp time per email, stops otp spam
+// simple memory map, resets when server restarts
+const otpSentAt = new Map<string, number>()
 
 export async function POST(req: NextRequest) {
     try {
@@ -17,6 +22,14 @@ export async function POST(req: NextRequest) {
         }
         // one email, one way to write it
         email = email.trim().toLowerCase()
+        // one otp per email per minute
+        const lastSent = otpSentAt.get(email)
+        if (lastSent && Date.now() - lastSent < 60 * 1000) {
+            return NextResponse.json(
+                { message: "otp already sent, please wait a minute" },
+                { status: 429 }
+            )
+        }
         if (password.length < 6) {
             return NextResponse.json(
                 { message: "password must be at least 6 characters" },
@@ -32,22 +45,31 @@ export async function POST(req: NextRequest) {
                 { status: 400 }
             )
         }
+        // registered but not verified, and otp still valid
+        // do not re-register, ask him to verify that otp
+        // this stops anyone overwriting his password
+        if (user && user.otpExpiresAt && user.otpExpiresAt > new Date()) {
+            return NextResponse.json(
+                { message: "already registered, please verify the otp sent to your email" },
+                { status: 400 }
+            )
+        }
         // 6 digit otp, valid for 10 minutes
-        const otp=Math.floor(100000+Math.random()*900000).toString()
+        // crypto random, Math.random is guessable
+        const otp=crypto.randomInt(100000,1000000).toString()
         const otpExpiresAt=new Date(Date.now()+10*60*1000)
 
 
-        // never save plain password, hash it first
-        const hashedPassword = await bcrypt.hash(password, 10)
-        // old unverified user, update and resend otp
+        // old unverified user, otp expired, so send a new otp
+        // name and password stay as first registered
+        // new password is never saved before verification
         if(user && !user.isEmailVerified){
-            user.name=name,
-            user.password=hashedPassword,
-            user.email=email
            user.otp=otp,
            user.otpExpiresAt=otpExpiresAt
            await user.save()
         }else{
+        // never save plain password, hash it first
+        const hashedPassword = await bcrypt.hash(password, 10)
              user = await User.create({
             name, email, password: hashedPassword,otp,otpExpiresAt
         })
@@ -55,11 +77,20 @@ export async function POST(req: NextRequest) {
 
 
         // mail otp, user verifies next
-        await sendMail(
-            email,
-            "Your OTP for Email Verification",
-            `<h2>Your Email Verification OTP is <strong>${otp}</strong></h2>`
-        )
+        // remember time, next otp only after a minute
+        otpSentAt.set(email, Date.now())
+        try {
+            await sendMail(
+                email,
+                "Your OTP for Email Verification",
+                `<h2>Your Email Verification OTP is <strong>${otp}</strong></h2>`
+            )
+        } catch (e) {
+            // mail failed, clear otp so he can register again
+            user.otpExpiresAt = undefined
+            await user.save()
+            throw e
+        }
        
 
         
@@ -71,7 +102,7 @@ export async function POST(req: NextRequest) {
 
     } catch (error) {
         return NextResponse.json(
-            { message: `register error ${error}` },
+            { message: "register error" },
             { status: 500 }
         )
     }

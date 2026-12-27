@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(msgs, { status: 200 })
     } catch (error) {
         return NextResponse.json(
-            { message: `get all messages error ${error}` },
+            { message: "could not load messages" },
             { status: 500 }
         )
     }

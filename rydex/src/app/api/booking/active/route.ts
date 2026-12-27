@@ -29,11 +29,19 @@ export async function GET(req: NextRequest) {
             // idle means user can book again
             return NextResponse.json({ booking: "idle" })
         }
+        // payment time over, this booking is dead
+        // mark expired, user is free to book again
+        if (booking.bookingStatus === "awaiting_payment" &&
+            booking.paymentDeadline && booking.paymentDeadline < new Date()) {
+            booking.bookingStatus = "expired"
+            await booking.save()
+            return NextResponse.json({ booking: "idle" })
+        }
         return NextResponse.json({ booking })
     } catch (error) {
         return NextResponse.json(
-            { message: `get active booking error ${error}` },
-            { status: 400 }
+            { message: "get active booking error" },
+            { status: 500 }
         )
     }
 }

@@ -132,7 +132,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                         className="mx-5 lg:mx-6 overflow-hidden"
                     >
                         <div className='rounded-2xl overflow-hidden border border-zinc-100 h-[460px]'>
-                            <RideChat currentRole={currentRole} bookingId={booking._id} userName={booking?.user?.name || "customer"} driverName={booking.driver.name || "driver"} />
+                            <RideChat currentRole={currentRole} bookingId={booking._id} userName={booking?.user?.name || "customer"} driverName={booking.driver?.name || "driver"} />
                         </div>
                     </motion.div>
                 )}
@@ -143,7 +143,7 @@ function PanelContent({ isActive, displayDistance, displayEta, cfg, status, book
                 <div className='mx-5 lg:mx-6'>
                     <div className='bg-zinc-50 border border-zinc-100 rounded-2xl p-4 flex items-center gap-3'>
                         <div className='w-11 h-11 rounded-xl bg-zinc-900 flex items-center justify-center flex-shrink-0'>
-                            {getVehicleIcon(booking.vehicle.type)}
+                            {getVehicleIcon(booking.vehicle?.type)}
                         </div>
                         <div className='flex-1 min-w-0'>
                             <p className='text-[10px] text-zinc-400 uppercase tracking-wider font-semibold'>Your Vehicle</p>

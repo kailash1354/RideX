@@ -12,7 +12,7 @@ import { Bike, Car, ChevronRight, LogOut, Menu, Truck, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { setUserData } from "@/redux/userSlice";
 import axios from "axios";
-import { getSocket } from "@/lib/socket";
+import { disconnectSocket, getSocket } from "@/lib/socket";
 
 function Nav() {
   const pathName = usePathname();
@@ -29,6 +29,8 @@ function Nav() {
   const router = useRouter();
   // logout and clear user from redux
   const handleLogOut = async () => {
+    // cut socket first, old user must not get live events
+    disconnectSocket();
     // end nextauth session, stay on same page
     await signOut({ redirect: false });
     dispatch(setUserData(null));
@@ -51,21 +53,24 @@ function Nav() {
   };
 
   // only partners need pending count
+  // refetch on page change too, badge stays correct after accept / reject
   useEffect(() => {
     if (userData?.role == "partner") {
       fetchCount();
     }
-  }, [userData?.role]);
+  }, [userData?.role, pathName]);
   // new booking comes, badge goes up
   useEffect(() => {
     const socket = getSocket();
     // live event, no need to refetch count
-    socket.on("new-booking", (data) => {
+    // named handler, cleanup removes only this listener
+    const onNewBooking = () => {
       setPendingCount((prev) => prev + 1);
-    });
+    };
+    socket.on("new-booking", onNewBooking);
     return () => {
       // stop listening when navbar unmounts
-      socket.off("new-booking");
+      socket.off("new-booking", onNewBooking);
     };
   }, []);
   return (
@@ -132,7 +137,7 @@ function Nav() {
                     className="w-11 h-11 rounded-full bg-white text-black font-bold"
                     onClick={() => setProfileOpen((p) => !p)}
                   >
-                    {userData.name.charAt(0).toUpperCase()}
+                    {(userData.name || "U").charAt(0).toUpperCase()}
                   </button>
 
                   {/* desktop profile dropdown */}
@@ -225,7 +230,7 @@ function Nav() {
                     className="w-11 h-11 rounded-full bg-white text-black font-bold"
                     onClick={() => setProfileOpen((p) => !p)}
                   >
-                    {userData.name.charAt(0).toUpperCase()}
+                    {(userData.name || "U").charAt(0).toUpperCase()}
                   </button>
                 </>
               )}

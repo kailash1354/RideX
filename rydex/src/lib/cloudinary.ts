@@ -13,6 +13,14 @@ const uploadOnCloudinary=async (file:Blob):Promise<string | null>=>{
 if(!file){
     return null
 }
+// only image or pdf, max 5MB - anything else is refused
+const fileName=(file as File).name || ""
+const okType=(file.type||"").startsWith("image/")
+    || file.type==="application/pdf"
+    || (!file.type && /\.(png|jpe?g|webp|gif|pdf)$/i.test(fileName))
+if(!okType || file.size>5*1024*1024){
+    return null
+}
 try {
     // turn the file into a buffer first
     const arrayBuffer=await file.arrayBuffer()

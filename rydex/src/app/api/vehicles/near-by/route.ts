@@ -9,9 +9,20 @@ export async function POST(req:NextRequest) {
     try {
         await connectDb()
         const {latitude,longitude,vehicleType}=await req.json()
-        if(!latitude||!longitude){
+        // must be real numbers in range, 0 is a valid coordinate
+        if(typeof latitude!=="number"||typeof longitude!=="number"||
+            !isFinite(latitude)||!isFinite(longitude)||
+            latitude<-90||latitude>90||longitude<-180||longitude>180){
             return NextResponse.json(
-                {message:"coordinates not found"},
+                {message:"invalid coordinates"},
+                {status:400}
+            )
+        }
+        // type is optional, but if sent it must be a real type
+        const types=["bike","car","loading","truck","auto"]
+        if(vehicleType!=null&&!types.includes(vehicleType)){
+            return NextResponse.json(
+                {message:"invalid vehicle type"},
                 {status:400}
             )
         }
@@ -43,13 +54,14 @@ export async function POST(req:NextRequest) {
             )
         }
 
-        // their approved vehicles of chosen type
+        // their approved vehicles, of chosen type if given
+        // max 20 results, no need to send a huge list
         const vehicles=await Vehicle.find({
             owner:{$in:partnerIds},
-            type:vehicleType,
+            ...(vehicleType?{type:vehicleType}:{}),
             status:"approved",
             isActive:true
-        }).lean()
+        }).limit(20).lean()
 
        return NextResponse.json(
                 vehicles,
@@ -59,7 +71,7 @@ export async function POST(req:NextRequest) {
 
     } catch (error) {
         return NextResponse.json(
-                {message:`near by vehicles error ${error}`},
+                {message:"near by vehicles error"},
                 {status:500}
             )
     }

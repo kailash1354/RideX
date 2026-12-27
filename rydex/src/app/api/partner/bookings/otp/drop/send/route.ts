@@ -7,6 +7,10 @@ import User from "@/models/user.model";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 
+// last otp time per booking, stops otp spam
+// simple memory map, resets when server restarts
+const otpSentAt = new Map<string, number>()
+
 export async function POST(req: NextRequest) {
     try {
         // only a logged-in partner can do otp steps
@@ -20,6 +24,14 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ message: "unauthorized" }, { status: 401 })
         }
         const { bookingId } = await req.json()
+        // one otp per booking per minute
+        const lastSent = otpSentAt.get(String(bookingId))
+        if (lastSent && Date.now() - lastSent < 60 * 1000) {
+            return NextResponse.json(
+                { message: "otp already sent, please wait a minute" },
+                { status: 429 }
+            )
+        }
         // need user too, for his email
         const booking = await Booking.findById(bookingId).populate("user")
         if (!booking) {
@@ -40,8 +52,11 @@ export async function POST(req: NextRequest) {
         booking.dropOtp = otp
         booking.dropOtpExpires = new Date(Date.now() + 5 * 60 * 1000)
         await booking.save()
+        // remember time, next otp only after a minute
+        otpSentAt.set(String(bookingId), Date.now())
         // mail otp to user, not partner
-        if (booking.user.email) {
+        // user record may be deleted, check before use
+        if (booking.user?.email) {
             await sendMail(booking.user.email, "Your Drop OTP - RideX",
                 `
         <div style="font-family:sans-serif;padding:20px">

@@ -12,7 +12,7 @@ function ContentList({ data, type }: any) {
 const handleStartVideoKyc=async (id:any)=>{
     try {
         // ask server to create kyc room for this partner
-        const result=await axios.get(`/api/admin/video-kyc/start/${id}`)
+        const result=await axios.post(`/api/admin/video-kyc/start/${id}`)
         window.location.reload()
     } catch (error) {
     }

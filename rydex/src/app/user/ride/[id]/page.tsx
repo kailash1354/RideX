@@ -52,7 +52,7 @@ const PAYMENT_BADGE: Record<PaymentStatus, { label: string; cls: string }> = {
 function page() {
     // booking data and loading state
     const [booking, setBooking] = useState<IBooking | null>(null)
-    const [loading, setLoading] = useState(false)
+    const [loading, setLoading] = useState(true)
     // driver, pickup and drop map points
     const [driverPos, setDriverPos] = useState<[number, number] | null>(null)
     const [pickUpPos, setPickUpPos] = useState<[number, number] | null>(null)
@@ -69,27 +69,40 @@ function page() {
 
     // booking id from URL
     const {id}=useParams()
-    // load this booking first
+    // load this booking, then poll status every 5 seconds
+    // no socket event for status change, so polling keeps screen live:
+    // confirmed -> started -> completed shows without refresh
     useEffect(() => {
-        async function fetch() {
-            setLoading(true)
+        let timer: ReturnType<typeof setInterval> | undefined
+        async function fetch(first = false) {
+            if (first) setLoading(true)
             try {
                 // get this booking from backend
                 const { data } = await axios.post("/api/user/active-ride",{
                     bookingId:id
                 })
+                if (!data || typeof data !== "object") return
                 setBooking(data)
                 setStatus(data.bookingStatus)
                 // coordinates flip to lat, lon for map
-                setPickUpPos([data.pickUpLocation.coordinates[1], data.pickUpLocation.coordinates[0]])
-                setDropPos([data.dropLocation.coordinates[1], data.dropLocation.coordinates[0]])
-                setLoading(false)
+                const pick = data.pickUpLocation?.coordinates
+                const drop = data.dropLocation?.coordinates
+                if (pick?.length >= 2) setPickUpPos([pick[1], pick[0]])
+                if (drop?.length >= 2) setDropPos([drop[1], drop[0]])
+                // ride is over, stop polling
+                if (["completed", "cancelled", "rejected", "expired"].includes(data.bookingStatus) && timer) {
+                    clearInterval(timer)
+                }
             } catch (error: any) {
-                setLoading(false)
+            } finally {
+                if (first) setLoading(false)
             }
         }
-        fetch()
-    }, [])
+        fetch(true)
+        timer = setInterval(() => fetch(), 5000)
+        // stop polling when page closes
+        return () => { if (timer) clearInterval(timer) }
+    }, [id])
 
     const onChatToggle = () => {
         setChatOpen(prev => !prev)
@@ -101,16 +114,18 @@ function page() {
         // join room of this ride only
         socket.emit("join-ride",id)
         // driver point moves live on map
-        socket.on("driver-location",({latitude,longitude})=>{
-            setDriverPos([latitude,longitude])
-        })
+        // named handler, cleanup removes only this listener
+        const onDriverLocation = ({latitude,longitude}:any)=>{
+            if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+                setDriverPos([latitude,longitude])
+            }
+        }
+        socket.on("driver-location",onDriverLocation)
        // stop listening when page closes
        return ()=>{
-        socket.off("join-ride")
-        socket.off("driver-location")
-
+        socket.off("driver-location",onDriverLocation)
        }
-    }, [])
+    }, [id])
 
 
     // loading screen till booking loads
@@ -132,14 +147,14 @@ function page() {
         }
 
     // pick labels and numbers for this status
-    const cfg = STATUS_LABEL[booking?.bookingStatus! ?? "confirmed"]
+    const cfg = STATUS_LABEL[booking?.bookingStatus as BookingStatus] ?? STATUS_LABEL.confirmed
     // chat only while driver is coming
     const isActive = ["confirmed", "started"].includes(status)
     const canChat = booking?.bookingStatus === "confirmed"
     // ETA to pickup first, then to drop
     const displayEta = status === "confirmed" ? etaToPickUp : etaToDrop
     const displayDistance = status === "confirmed" ? distanceToPickUp : distanceToDrop
-    const paymentStatus = PAYMENT_BADGE[booking?.paymentStatus! ?? "pending"]
+    const paymentStatus = PAYMENT_BADGE[booking?.paymentStatus as PaymentStatus] ?? PAYMENT_BADGE.pending
     const panelProps = { isActive, displayDistance, displayEta, cfg, status, booking, paymentStatus, canChat, chatOpen, onChatToggle, currentRole: "user" }
     return (
         <div className='h-screen w-full bg-zinc-100 flex flex-col lg:flex-row overflow-hidden'>
@@ -149,7 +164,7 @@ function page() {
                     driverLocation={driverPos}
                     pickUpLocation={pickUpPos}
                     dropLocation={dropPos}
-                    mapStatus={MAP_STATUS[booking?.bookingStatus!]}
+                    mapStatus={MAP_STATUS[booking?.bookingStatus as BookingStatus] ?? "arriving"}
                     // map sends distance and ETA back
                     onStats={({ distanceToPickUp, etaToPickUp, distanceToDrop, etaToDrop }) => {
                         setDistanceToPickUp(distanceToPickUp)

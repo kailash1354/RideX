@@ -2,6 +2,7 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Vehicle from "@/models/vehicle.model";
+import mongoose from "mongoose";
 import { NextRequest } from "next/server";
 
 export async function GET(
@@ -18,6 +19,13 @@ export async function GET(
 
         await connectDb()
         const vehicleId=(await context.params).id
+        // bad id format, stop here
+        if(!mongoose.Types.ObjectId.isValid(vehicleId)){
+            return Response.json(
+                {message:"invalid vehicle id"},
+                {status:400}
+            )
+        }
         // owner details too, for admin screen
         const vehicle=await Vehicle.findById(vehicleId).populate("owner")
 
@@ -34,7 +42,7 @@ export async function GET(
             )
     } catch (error) {
          return Response.json(
-                {message:`vehicle review get error ${error}`},
+                {message:"vehicle review get error"},
                 {status:500}
             )
     }

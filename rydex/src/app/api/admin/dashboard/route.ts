@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
 
     } catch (error) {
         return NextResponse.json({
-            message: `admin dashboard error ${error}`
+            message: "admin dashboard error"
         }, {
             status: 500
         })

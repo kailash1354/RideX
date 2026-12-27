@@ -18,6 +18,9 @@ function page() {
   const [joined, setJoined] = useState(false)
   const previewRef = useRef<HTMLVideoElement>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
+  // refs so unmount cleanup can always reach the live stream / call
+  const streamRef = useRef<MediaStream | null>(null)
+  const zegoRef = useRef<any>(null)
   const [isCameraOn, setIsCameraOn] = useState(true)
   const [isMicOn, setIsMicOn] = useState(true)
  // room id from url, both join same room
@@ -29,10 +32,17 @@ function page() {
  const [showApprovalModal,setShowApprovalModel]=useState(false)
   const [showRejectionModal,setShowRejectionModel]=useState(false)
  const router=useRouter()
+  // stop preview camera + mic fully, light must go off
+  const stopPreviewStream = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+    streamRef.current = null
+    if (previewRef.current) previewRef.current.srcObject = null
+  }
+
   // show own camera preview before joining
   useEffect(() => {
-    if (joined) return
-    let localstream: MediaStream
+    let localstream: MediaStream | null = null
+    let cancelled = false
     const init = async () => {
       try {
         // ask browser for camera + mic permission
@@ -40,19 +50,28 @@ function page() {
           video: true,
           audio: true
         })
+        // page already closed, stop tracks right away
+        if (cancelled) {
+          localstream.getTracks().forEach((track) => track.stop())
+          return
+        }
+        streamRef.current = localstream
         setStream(localstream)
         if (previewRef.current) {
           previewRef.current.srcObject = localstream
         }
       } catch (error) {
       }
-
-
     }
-
     init()
-
-
+    // leaving page: stop camera/mic and destroy the Zego call
+    return () => {
+      cancelled = true
+      localstream?.getTracks().forEach((track) => track.stop())
+      stopPreviewStream()
+      try { zegoRef.current?.destroy?.() } catch (error) {}
+      zegoRef.current = null
+    }
   }, [])
 
   // just disable the track, stream stays on
@@ -83,6 +102,8 @@ try {
 }
 // admin rejects, reason goes with it
 const handleReject=async ()=>{
+  // reason is required, partner must know why
+  if (!reason.trim()) return
   setRLoading(true)
 try {
   const {data}=await axios.post("/api/admin/video-kyc/complete",{roomId,action:"rejected",reason})
@@ -98,13 +119,13 @@ try {
 
   // make Zego token, join 1-on-1 room by roomId
   const startCall = async () => {
-    if (!containerRef) {
+    if (!containerRef.current || !roomId || !userData?._id) {
       return null
     }
     setLoading(true)
 
     // name shown in call - Admin or partner name
-    const displayName=userData?.role=="admin"?"Admin":`${userData?.name} (${userData?.email})`
+    const displayName=userData?.role=="admin"?"Admin":`${userData?.name || "Partner"} (${userData?.email || ""})`
     try {
       const appId = Number(process.env.NEXT_PUBLIC_ZEGO_APP_ID)
       const serverSecret = process.env.NEXT_PUBLIC_ZEGO_SERVER_SECRET
@@ -118,6 +139,7 @@ try {
 
       // create call ui and join room
       const zp = ZegoUIKitPrebuilt.create(kitToken)
+      zegoRef.current = zp
       zp.joinRoom({
         container: containerRef.current,
         scenario: {
@@ -126,10 +148,15 @@ try {
         showPreJoinView: false
 
       });
+      // preview stream no longer needed, Zego has its own
+      // stop it so camera/mic are not held twice
+      stopPreviewStream()
+      setStream(null)
       // hide preview, show call screen
       setJoined(true)
       setLoading(false)
     } catch (error) {
+      setLoading(false)
     }
   }
   return (
@@ -182,7 +209,8 @@ try {
                 <video
                   ref={previewRef}
                   autoPlay
-               
+                  muted
+
                   playsInline
                   className='w-full h-[300px] sm:h-[400px] object-cover'
                 />
@@ -291,7 +319,7 @@ Secure Video KYC
          className='w-full bg-white/10 border border-white/20 rounded-xl p-3 mb-4 text-sm'/>
 <div className='flex gap-4'>
  <button onClick={()=>setShowRejectionModel(false)} className='flex-1 border rounded-xl py-2'>Cancel</button>
-        <button className='flex-1 bg-green-600 rounded-xl py-2' disabled={rLoading} onClick={handleReject}>{rLoading?"Processing...":"Reject"}</button>
+        <button className='flex-1 bg-red-600 rounded-xl py-2 disabled:opacity-40' disabled={rLoading || !reason.trim()} onClick={handleReject}>{rLoading?"Processing...":"Reject"}</button>
 </div>
        
 

@@ -4,6 +4,7 @@ import connectDb from "@/lib/db"
 import PartnerBank from "@/models/partnerBank.model"
 import PartnerDocs from "@/models/partnerDocs.model"
 import User from "@/models/user.model"
+import mongoose from "mongoose"
 
 import { NextRequest } from "next/server"
 
@@ -23,6 +24,13 @@ export async function POST(
         // reason admin typed
         const {rejectionReason}=await req.json()
         const partnerId=(await context.params).id
+        // bad id format, stop here
+        if(!mongoose.Types.ObjectId.isValid(partnerId)){
+            return Response.json(
+                {message:"invalid partner id"},
+                {status:400}
+            )
+        }
         const partner=await User.findById(partnerId)
 
         if(!partner || partner.role!=="partner"){
@@ -32,8 +40,21 @@ export async function POST(
             )
         }
 
+        // reject only from pending, approved partner is not rejected here
+        if(partner.partnerStatus!=="pending"){
+            return Response.json(
+                {message:"partner is not pending review"},
+                {status:400}
+            )
+        }
+        if(!rejectionReason || !String(rejectionReason).trim()){
+            return Response.json(
+                {message:"rejection reason is required"},
+                {status:400}
+            )
+        }
 
-       
+
 
         // save reason so partner knows what went wrong
         partner.partnerStatus="rejected"
@@ -46,7 +67,7 @@ export async function POST(
 
         } catch (error) {
            return Response.json(
-           { message:`partner rejected error ${error}`},{status:500}
+           { message:"partner reject error"},{status:500}
         ) 
         }
       

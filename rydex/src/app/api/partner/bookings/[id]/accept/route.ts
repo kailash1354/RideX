@@ -55,7 +55,7 @@ export async function POST(
         return NextResponse.json({ success: "true" }, { status: 200 })
     } catch (error) {
         return NextResponse.json(
-            { message: `accept booking error ${error}` },
+            { message: "accept booking failed" },
             { status: 500 }
         )
     }

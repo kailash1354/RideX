@@ -2,6 +2,7 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import PartnerBank from "@/models/partnerBank.model";
+import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import { NextRequest } from "next/server";
 
@@ -30,13 +31,38 @@ export async function POST(req:NextRequest) {
             )
        }
 
+       // documents step must be done before bank step
+       const partnerDocs=await PartnerDocs.findOne({owner:user._id})
+       if(!partnerDocs){
+             return Response.json({ message: "complete documents step first" }
+                , { status: 400 }
+            )
+       }
+
+       // ifsc format check, capital letters first
+       const cleanIfsc=String(ifsc).trim().toUpperCase()
+       if(!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)){
+             return Response.json({ message: "invalid IFSC code" }
+                , { status: 400 }
+            )
+       }
+
+       // same account number cannot belong to another partner
+       const cleanAccountNumber=String(accountNumber).trim()
+       const duplicate=await PartnerBank.findOne({accountNumber:cleanAccountNumber})
+       if(duplicate && String(duplicate.owner)!==String(user._id)){
+             return Response.json({ message: "account number already registered" }
+                , { status: 400 }
+            )
+       }
+
        // upsert - update if there, else create new
        const partnerBank=await PartnerBank.findOneAndUpdate(
         {owner:user._id},
         {
             accountHolder,
-            accountNumber,
-            ifsc,
+            accountNumber:cleanAccountNumber,
+            ifsc:cleanIfsc,
             upi,
             status:"added"
         },
@@ -46,9 +72,13 @@ export async function POST(req:NextRequest) {
     // mobile also saved on user profile
     user.mobileNumber=mobileNumber
     
-        user.partnerOnBoardingSteps=3
-  
-    user.partnerStatus="pending"
+        // move forward only, never push an approved partner back
+        if(user.partnerOnBoardingSteps<3){
+            user.partnerOnBoardingSteps=3
+        }
+        if(user.partnerStatus!=="approved"){
+            user.partnerStatus="pending"
+        }
     await user.save()
 
      return Response.json(
@@ -56,10 +86,16 @@ export async function POST(req:NextRequest) {
                 , { status: 201 }
             )
 
-    } catch (error) {
-        return Response.json({ message: `partner bank error ${error}` }
+    } catch (error:any) {
+        // duplicate account number slipped past the check above
+        if(error?.code===11000){
+            return Response.json({ message: "account number already registered" }
+                , { status: 400 }
+            )
+        }
+        return Response.json({ message: "partner bank error" }
                 , { status: 500 }
-            ) 
+            )
     }
 }
 
@@ -93,7 +129,7 @@ export async function GET(req:NextRequest) {
             )
          }
     } catch (error) {
-        return Response.json({ message: `get partner bank error ${error}` }
+        return Response.json({ message: "get partner bank error" }
                 , { status: 500 }
             ) 
     }

@@ -48,7 +48,7 @@ function PartnerDashboard() {
     // next step after the ones already done
     useEffect(() => {
         if (userData) {
-            setActiveStep(userData.partnerOnBoardingSteps + 1)
+            setActiveStep((userData.partnerOnBoardingSteps ?? 0) + 1)
         }
     }, [userData])
 
@@ -83,7 +83,7 @@ function PartnerDashboard() {
     // fully live, last step also counts as done
     const isLive = activeStep == 8 && vehicleData?.status == "approved"
     // how full the progress line looks
-    const progressPercentage = isLive ? 100 : ((activeStep - 1) / (TOTAL_STEPS - 1)) * 100
+    const progressPercentage = isLive ? 100 : Math.min(100, Math.max(0, ((activeStep - 1) / (TOTAL_STEPS - 1)) * 100))
     return (
         <div className='min-h-screen bg-linear-to-br from-gray-100 to-gray-200 px-4 pt-28 pb-20'>
             <div className='max-w-7xl mx-auto space-y-16'>
@@ -193,8 +193,12 @@ function PartnerDashboard() {
                             actionLabel={requestLoading?"Requesting...":"Request Again"}
                             onAction={async ()=>{
                                 setRequestLoading(true)
-                              await axios.get("/api/partner/video-kyc/request")
-                              setRequestLoading(false)
+                              try {
+                                await axios.get("/api/partner/video-kyc/request")
+                              } catch (error) {
+                              } finally {
+                                setRequestLoading(false)
+                              }
                             }}
                         />
                     // admin started call, join button

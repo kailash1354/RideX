@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
         // find partner by his email
         const partner = await User.findOne({ email: session.user.email })
         if (!partner) {
-            return NextResponse.json({ message: "partner not found" }, { status: 400 })
+            return NextResponse.json({ message: "partner not found" }, { status: 404 })
         }
         // count only, do not load full bookings
         // requested = still waiting for his reply
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json(count, { status: 200 })
     } catch (error) {
         return NextResponse.json(
-            { message: `fetch pending req count error ${error}` },
+            { message: "fetch pending requests count error" },
             { status: 500 }
         )
     }

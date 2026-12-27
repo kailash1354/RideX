@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
+import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 
 // POST only, cancel changes data so GET is wrong
@@ -17,11 +18,18 @@ export async function POST(
             return NextResponse.json({ message: "unauthorized" }, { status: 401 })
         }
         const id = (await context.params).id
+        // bad id format, do not hit db with it
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return NextResponse.json({ message: "invalid booking id" }, { status: 400 })
+        }
         await connectDb()
         const me = await User.findOne({ email: session.user.email })
         const booking = await Booking.findById(id)
-        if (!me || !booking) {
-            return NextResponse.json({ message: "invalid" }, { status: 400 })
+        if (!me) {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
+        }
+        if (!booking) {
+            return NextResponse.json({ message: "booking not found" }, { status: 404 })
         }
         // only his own booking, not someone else's
         if (booking.user.toString() !== me._id.toString()) {
@@ -42,7 +50,7 @@ export async function POST(
         return NextResponse.json({ success: "true" }, { status: 200 })
     } catch (error) {
         return NextResponse.json(
-            { message: `cancel booking error ${error}` },
+            { message: "cancel booking error" },
             { status: 500 }
         )
     }

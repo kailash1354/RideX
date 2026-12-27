@@ -12,26 +12,43 @@ export async function GET(req:NextRequest) {
          const session = await auth()
                 if (!session || !session.user?.email) {
                     return NextResponse.json({ message: "unauthorized" }
-                        , { status: 400 }
+                        , { status: 401 }
                     )
                 }
 
                 // get user from session email first
                 const user=await User.findOne({email:session.user.email})
+                if (!user) {
+                    return NextResponse.json({ message: "user not found" }
+                        , { status: 404 }
+                    )
+                }
 
           // only my bookings, driver + vehicle filled in
           // -1 sort, new booking first
-          const bookings=await Booking.find({user:user?._id}).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires").populate("user driver vehicle")
-          .sort({createdAt:-1}) 
-          
-          
+          const bookings=await Booking.find({user:user._id}).select("-pickUpOtp -dropOtp -pickUpOtpExpires -dropOtpExpires")
+          .populate({ path: "user", select: "-password -otp -otpExpiresAt" })
+          .populate({ path: "driver", select: "-password -otp -otpExpiresAt" })
+          .populate("vehicle")
+          .sort({createdAt:-1})
+
+          // driver or vehicle may be deleted, page needs a name
+          // send a simple placeholder instead of null
+          const safeBookings=bookings.map(b=>{
+            const obj:any=b.toObject()
+            if(!obj.driver) obj.driver={name:"Driver"}
+            if(!obj.vehicle) obj.vehicle={type:"",vehicleModel:"Vehicle",number:""}
+            if(!obj.user) obj.user={name:"Customer"}
+            return obj
+          })
+
           return NextResponse.json(
-            bookings,
+            safeBookings,
             {status:200}
           )
     } catch (error) {
-        return NextResponse.json({ message: `get bookings for partner error ${error}`}
-                        , { status: 400 }
+        return NextResponse.json({ message: "get bookings error" }
+                        , { status: 500 }
                     )
     }
 }

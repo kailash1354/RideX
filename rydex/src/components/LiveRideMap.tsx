@@ -1,6 +1,6 @@
 // live ride map, driver, pickup, drop, route
 import { LatLngExpression } from 'leaflet'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { MapContainer, Marker, Polyline, TileLayer } from 'react-leaflet'
 import L from "leaflet"
 import axios from 'axios'
@@ -78,10 +78,30 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
     // route lines, driver to pickup and to drop
     const [routeToPickUp, setRouteToPickUp] = useState<[number, number][]>([])
     const [routeToDrop, setRouteToDrop] = useState<[number, number][]>([])
+    // last route fetch: where driver was, when, which status
+    // used to throttle OSRM calls, GPS updates come very often
+    const lastFetchRef = useRef<{ lat: number, lon: number, time: number, status: string } | null>(null)
+    // only the newest route reply may update the map
+    const fetchSeqRef = useRef(0)
     // driver moved, so redo route and ETA
     useEffect(() => {
         // need all three points before routing
         if (!driverLocation || !pickUpLocation || !dropLocation) return;
+        // ride over, no route needed
+        if (mapStatus === "completed") { setRouteToPickUp([]); setRouteToDrop([]); return; }
+        // throttle: refetch only if driver moved ~100m,
+        // or 10s passed, or ride status changed
+        const last = lastFetchRef.current
+        if (last && last.status === mapStatus) {
+            const movedMeters = Math.hypot(
+                (driverLocation[0] - last.lat) * 111000,
+                (driverLocation[1] - last.lon) * 111000 * Math.cos(driverLocation[0] * Math.PI / 180)
+            )
+            if (movedMeters < 100 && Date.now() - last.time < 10000) return
+        }
+        lastFetchRef.current = { lat: driverLocation[0], lon: driverLocation[1], time: Date.now(), status: mapStatus }
+        const seq = ++fetchSeqRef.current
+        const isStale = () => seq !== fetchSeqRef.current
         const [pLat, pLon] = pickUpLocation 
         const [dLat, dLon] = dropLocation 
         const [drLat, drLon] = driverLocation 
@@ -104,14 +124,16 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
                         pLat,
                         pLon
                     )
-                    // route towards drop side
+                    // ride route preview: pickup to drop
+                    // was drop to driver, direction was reversed
                     const dropRoute = await getRoute(
+                        pLat,
+                        pLon,
                         dLat,
-                        dLon,
-                        drLat,
-                        drLon
+                        dLon
                     )
 
+                    if (isStale()) return
                     // OSRM gives lon,lat, leaflet wants lat,lon
                     if (pickUpRoute) {
                         setRouteToPickUp(pickUpRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
@@ -134,12 +156,15 @@ function LiveRideMap({ driverLocation, dropLocation, pickUpLocation, mapStatus,o
                 }else{
                     setRouteToPickUp([])
                     
+                    // remaining route: driver to drop
+                    // was drop to driver, direction was reversed
                     const dropRoute = await getRoute(
-                        dLat,
-                        dLon,
                         drLat,
-                        drLon
+                        drLon,
+                        dLat,
+                        dLon
                     )
+                      if (isStale()) return
                       if (dropRoute) {
                         setRouteToDrop(dropRoute.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
                     }
@@ -171,7 +196,7 @@ const showDropRoute=mapStatus!="completed" && routeToDrop.length>0
         <div className='relative h-full w-full bg-zinc-100'>
             <MapContainer
                 style={{ width: "100%", height: "100%" }}
-                center={pickUpLocation as any}
+                center={(pickUpLocation ?? dropLocation ?? driverLocation ?? [20.5937, 78.9629]) as any}
                 zoom={13}
                 zoomControl={false}
             >
@@ -189,20 +214,17 @@ const showDropRoute=mapStatus!="completed" && routeToDrop.length>0
                 {showPickMarker && <Marker
                     position={pickUpLocation as any}
                     icon={pickUpIcon}
-                    draggable
 
 
                 />}
                 {dropLocation && <Marker
                     position={dropLocation as any}
                     icon={dropIcon}
-                    draggable
 
                 />}
                 {driverLocation && <Marker
                     position={driverLocation as any}
                     icon={driverIcon}
-                    draggable
 
                 />}
                 

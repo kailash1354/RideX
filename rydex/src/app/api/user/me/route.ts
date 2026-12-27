@@ -12,7 +12,7 @@ export async function GET(req:Request) {
         if(!session || !session.user){
             return Response.json(
                 {message:"user is not authenticated"},
-                {status:400}
+                {status:401}
             )
         }
         // find the db user by email
@@ -20,7 +20,7 @@ export async function GET(req:Request) {
         if(!user){
              return Response.json(
                 {message:"user not found!"},
-                {status:400}
+                {status:404}
             )
         }
 
@@ -31,7 +31,7 @@ export async function GET(req:Request) {
             )
     } catch (error) {
          return Response.json(
-                {message:`get me error ${error}`},
+                {message:"get me error"},
                 {status:500}
             )
     }

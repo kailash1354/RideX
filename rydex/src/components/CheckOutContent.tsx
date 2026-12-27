@@ -18,8 +18,8 @@ const VEHICLE_META: any = {
 };
 // every screen this checkout can show
 type Status = "idle" | "requested" | "awaiting_payment"
-  | "rejected" | "expired" 
-  | "payment" | "confirmed";
+  | "rejected" | "expired"
+  | "payment" | "confirmed" | "started" | "completed" | "cancelled";
 function CheckOutContent() {
   const router = useRouter()
   // pickup, drop, fare come in the URL
@@ -36,7 +36,9 @@ function CheckOutContent() {
   const vehicle = params.get("vehicle") || ""
   const driverId = params.get("driverId") || ""
   const vehicleId = params.get("vehicleId") || ""
-  const fare = params.get("fare") || ""
+  // fare from url, or from restored booking after refresh
+  const [fare, setFare] = useState(params.get("fare") || "")
+  const [error, setError] = useState("")
   // bad vehicle in url should not crash the page
   const { Icon, label } = VEHICLE_META[vehicle] ?? { label: "Vehicle", Icon: Car }
   // loading spinner, status picks the screen, booking is saved here
@@ -50,6 +52,15 @@ function CheckOutContent() {
   const handleRequestBooking = async () => {
     // already sending, ignore extra taps
     if (loading) return
+    // basic checks before sending, no booking with missing pieces
+    const coordsOk = [pickUpLat, pickUpLon, dropLat, dropLon].every(
+      (n) => Number.isFinite(n) && n !== 0
+    )
+    if (!pickUp.trim() || !drop.trim() || !driverId || !vehicleId || !coordsOk || !(Number(fare) > 0)) {
+      setError("Ride details are incomplete. Please search and pick a vehicle again.")
+      return
+    }
+    setError("")
     setLoading(true)
     try {
       // send the ride request to backend
@@ -75,9 +86,10 @@ function CheckOutContent() {
       setBooking(data)
       setLoading(false)
       setStatus("requested")
-      // request failed, stop the spinner
+      // request failed, stop the spinner and say why
     } catch (error: any) {
       setLoading(false)
+      setError(error?.response?.data?.message || "Could not send ride request. Please try again.")
     }
   }
 
@@ -86,17 +98,20 @@ function CheckOutContent() {
        // live connection for driver reply
        const socket=getSocket()
        // driver said yes, move towards payment
-       socket.on("accept-booking",(data)=>{
-        setStatus(data)
-       })
+       // named handlers, cleanup removes only these listeners
+       const onAccept = (data:any)=>{
+        if (data === "awaiting_payment") setStatus(data)
+       }
+       const onReject = (data:any)=>{
+        if (data === "rejected") setStatus(data)
+       }
+       socket.on("accept-booking",onAccept)
        // driver said no, back to start
-       socket.on("reject-booking",(data)=>{
-        setStatus(data)
-       })
+       socket.on("reject-booking",onReject)
        // stop listening when page closes
        return ()=>{
-          socket.off("accept-booking")
-          socket.off("reject-booking")
+          socket.off("accept-booking",onAccept)
+          socket.off("reject-booking",onReject)
        }
       },[])
 
@@ -211,19 +226,30 @@ function CheckOutContent() {
     try {
       // ask backend for any running booking
       const { data } = await axios.get("/api/booking/active")
-      setBooking(data.booking)
+      const active = data?.booking
+      // "idle" text or null means no running booking
+      if (!active || typeof active !== "object") return
+      setBooking(active)
+      // refresh lost url details, fill summary from booking
+      setPickUp((prev) => prev || active.pickUpAddress || "")
+      setDrop((prev) => prev || active.dropAddress || "")
+      setFare((prev) => prev || String(active.fare ?? ""))
       // restore that booking status on screen
-      setStatus(data.booking.bookingStatus || data.booking)
+      // started / confirmed get a status card below, never a blank card
+      if (active.bookingStatus) setStatus(active.bookingStatus)
     } catch (error) {
     }
   }
 
   // user cancels while waiting for driver
   const handleCancel = async () => {
+    if (!booking?._id) { setStatus("idle"); return }
     try {
       const { data } = await axios.post(`/api/booking/${booking._id}/cancel`)
-     setStatus("idle")
-    } catch (error) {
+      setBooking(undefined)
+      setStatus("idle")
+    } catch (error:any) {
+      setError(error?.response?.data?.message || "Could not cancel. Please try again.")
     }
   }
 
@@ -242,15 +268,17 @@ function CheckOutContent() {
     // clear timer if user leaves early
     return () => { clearTimeout(t) }
   }, [status])
-  // no valid vehicle picked, ask user to search again
-  if (!VEHICLE_META[vehicle]) {
+  // no valid vehicle picked and no running ride, ask user to book again
+  // a started / confirmed ride must still show its status card
+  const hasRunningRide = !!booking?._id && ["started", "confirmed", "completed"].includes(status)
+  if (!VEHICLE_META[vehicle] && !hasRunningRide) {
     return (
       <div className='min-h-screen bg-zinc-100 px-4 py-12 flex items-center justify-center'>
         <div className='bg-white rounded-3xl border border-zinc-200 p-8 text-center max-w-md'>
           <h1 className='text-2xl font-black text-zinc-900 mb-2'>No vehicle selected</h1>
           <p className='text-zinc-500 text-sm mb-6'>Please pick a vehicle first, then come back to checkout.</p>
           <button
-            onClick={() => router.push("/user/search")}
+            onClick={() => router.push("/user/book")}
             className="bg-zinc-900 hover:bg-black text-white font-black text-sm px-6 py-3 rounded-2xl"
           >
             Search Vehicles
@@ -290,7 +318,7 @@ function CheckOutContent() {
               <div className='flex items-center justify-between mb-8"'>
                 <div>
                   <div className='text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400 mb-1'>Selected Vehicle</div>
-                  <div className='text-3xl font-black tracking-tight text-zinc-900'>{vehicle}</div>
+                  <div className='text-3xl font-black tracking-tight text-zinc-900'>{vehicle || label}</div>
                 </div>
                 <div className='w-16 h-16 bg-zinc-900 rounded-2xl flex items-center justify-center shadow-lg'>
                   <Icon size={28} className={"text-white"} />
@@ -339,7 +367,7 @@ function CheckOutContent() {
                   className="flex items-baseline gap-1"
                 >
                   <span className='text-zinc-400 text-lg font-black'><IndianRupee /></span>
-                  <span className='text-zinc-900 text-5xl font-black tracking-tight leading-none'>{fare}</span>
+                  <span className='text-zinc-900 text-5xl font-black tracking-tight leading-none'>{fare || booking?.fare || "-"}</span>
                 </motion.div>
               </div>
 
@@ -386,6 +414,7 @@ function CheckOutContent() {
                         }
                       </div>
                     </div>
+                    {error && <p className='text-red-500 text-sm font-medium mt-4'>{error}</p>}
                     {/* request ride button */}
                     <motion.button
                       whileTap={{ scale: 0.97 }}
@@ -607,12 +636,59 @@ initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ dela
                     transition={{ delay: 0.5 }}
                       whileTap={{ scale: 0.97 }} 
                       whileHover={{ scale: 1.03 }}
-                      onClick={() => { window.location.href = `/user/ride/${booking._id}`; }}
+                      onClick={() => { if (booking?._id) window.location.href = `/user/ride/${booking._id}`; }}
                       className="flex items-center gap-2.5 bg-zinc-900 hover:bg-black text-white font-black text-sm px-8 py-4 rounded-2xl transition-colors shadow-md"
                     >
                       Track Your Ride <ArrowRight size={16}/>
                     </motion.button>
 
+                  </motion.div>
+                )}
+                {/* ride already started / finished / dead, e.g. after refresh
+                    show a clear status card, never a blank card */}
+                {(status == "started" || status == "completed" || status == "cancelled" || status == "expired") && (
+                  <motion.div
+                    key="ride-status"
+                    initial={{ opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.35 }}
+                    className="flex flex-col flex-1 items-center justify-center gap-6 text-center"
+                  >
+                    <div className='w-20 h-20 rounded-full bg-zinc-100 border-2 border-zinc-200 flex items-center justify-center'>
+                      {status == "started" || status == "completed"
+                        ? <CheckCircle size={36} className='text-zinc-900' />
+                        : <XCircle size={36} className='text-zinc-900' />}
+                    </div>
+                    <div>
+                      <h3 className='text-xl font-black text-zinc-900 mb-1'>
+                        {status == "started" ? "Ride in Progress"
+                          : status == "completed" ? "Ride Completed"
+                          : status == "cancelled" ? "Ride Cancelled" : "Request Expired"}
+                      </h3>
+                      <p className='text-zinc-400 text-sm font-medium max-w-xs'>
+                        {status == "started" ? "Your ride has started. Track it live from the ride screen."
+                          : status == "completed" ? "This ride is finished. See it in your bookings."
+                          : "This request is no longer active. You can book a new ride."}
+                      </p>
+                    </div>
+                    {(status == "started" || status == "completed") && booking?._id ? (
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => { window.location.href = `/user/ride/${booking._id}`; }}
+                        className="flex items-center gap-2.5 bg-zinc-900 hover:bg-black text-white font-black text-sm px-8 py-4 rounded-2xl transition-colors shadow-md"
+                      >
+                        {status == "started" ? "Track Your Ride" : "View Ride"} <ArrowRight size={16}/>
+                      </motion.button>
+                    ) : (
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => router.push("/user/book")}
+                        className="flex items-center gap-2.5 bg-zinc-900 hover:bg-black text-white font-black text-sm px-8 py-4 rounded-2xl transition-colors shadow-md"
+                      >
+                        Book a Ride <ArrowRight size={16}/>
+                      </motion.button>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

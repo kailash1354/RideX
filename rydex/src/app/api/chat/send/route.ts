@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(msg, { status: 200 })
     } catch (error) {
         return NextResponse.json(
-            { message: `send message error ${error}` },
+            { message: "could not send message" },
             { status: 500 }
         )
     }

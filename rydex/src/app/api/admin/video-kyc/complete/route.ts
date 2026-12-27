@@ -40,22 +40,31 @@ export async function POST(req: NextRequest) {
             )
         }
 
+        // complete only a call that is actually running
+        if(partner.videoKycStatus!=="in_progress"){
+            return Response.json({ message: "video kyc is not in progress" }
+                , { status: 400 }
+            )
+        }
+
         // pass, move to next step
         if (action === "approved") {
             partner.videoKycStatus = "approved"
             partner.videoKycRejectionReason = undefined
-            partner.partnerOnBoardingSteps = 5
+            if(partner.partnerOnBoardingSteps<5){
+                partner.partnerOnBoardingSteps = 5
+            }
         }
 
         // fail needs a reason
         if (action === "rejected") {
-            if (!reason) {
+            if (!reason || !String(reason).trim()) {
                 return Response.json({ message: "rejection reason is required." }
                     , { status: 400 }
                 )
             }
             partner.videoKycStatus = "rejected"
-            partner.videoKycRejectionReason = reason.trim()
+            partner.videoKycRejectionReason = String(reason).trim()
         }
 
         await partner.save()
@@ -65,7 +74,7 @@ export async function POST(req: NextRequest) {
 
 
     } catch (error) {
- return Response.json({ message:`kyc complete error ${error}` }
+ return Response.json({ message:"kyc complete error" }
             , { status: 500 }
         )
     }

@@ -11,6 +11,7 @@ import { AnimatePresence } from 'motion/react'
 import { motion } from "motion/react"
 import ContentList from './ContentList'
 import AdminEarning from './AdminEarning'
+import { disconnectSocket } from '@/lib/socket'
 // counts shown in top cards
 type Stats = {
   totalApprovedPartners: number
@@ -56,6 +57,8 @@ function AdminDashboard() {
   }, [])
   // logout, back to public home
   const handleLogOut = async () => {
+    // cut socket first, old user must not get live events
+    disconnectSocket()
     await signOut({ callbackUrl: "/" })
   }
   return (

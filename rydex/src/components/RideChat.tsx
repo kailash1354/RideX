@@ -17,8 +17,8 @@ type message = {
 }
 function RideChat({ currentRole, bookingId, userName, driverName }: any) {
 
-    // show other person name on top
-    const otherName = currentRole == "user" ? driverName : userName
+    // show other person name on top, fallback if name missing
+    const otherName = (currentRole == "user" ? driverName : userName) || "Ride partner"
     const myName = currentRole == "user" ? userName : driverName
     // messages list, last one feeds AI suggestions
     const [messages, setMessages] = useState<message[]>([])
@@ -39,18 +39,23 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
     },[messages])
     // save first, then send live over socket
     const sendMsg = async () => {
+        const cleanText = text.trim()
+        if (!cleanText) return
         const socket=getSocket()
         try {
             // save message in DB first
             const { data } = await axios.post("/api/chat/send", {
                 sender: currentRole,
-                text,
+                text: cleanText,
                 bookingId
             })
             // then push it live to other side
+            // socket echoes it back to this room too, so no local add here
             socket.emit("chat-message",data)
-          
+            // sent, clear the input box
+            setText("")
         } catch (error) {
+            // send failed, keep the typed text so user can retry
         }
     }
     // load old messages when chat opens
@@ -60,9 +65,11 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
             const { data } = await axios.post("/api/chat/get-all", {
                 bookingId
             })
-            setMessages(data)
-            // keep one message for AI context
-            setLastMessage(data[0])
+            const list = Array.isArray(data) ? data : []
+            setMessages(list)
+            // keep latest message TEXT for AI context
+            // storing the whole object sent "[object Object]" to the backend
+            setLastMessage(list[list.length - 1]?.text || "")
         } catch (error:any) {
         }
     }
@@ -82,13 +89,17 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
     useEffect(()=>{
        const socket=getSocket()
        // new message arrives, add to list
-       socket.on("chat-message",(data)=>{
+       // named handler, cleanup removes only this listener
+       const onChatMessage = (data:any)=>{
+        if (!data || data.bookingId !== bookingId) return
         setMessages(prev=>[...prev,data])
-       })
+        if (data.text) setLastMessage(data.text)
+       }
+       socket.on("chat-message",onChatMessage)
 
        // stop listening when chat closes
-       return ()=>{socket.off("chat-message")}
-    },[])
+       return ()=>{socket.off("chat-message",onChatMessage)}
+    },[bookingId])
     // get reply ideas from the last message
     const getAISuggestions = async () => {
         // open AI box with loading dots
@@ -96,13 +107,19 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
         setShowAI(true)
         try {
             // backend asks AI for reply ideas
+            // send plain message text, never a message object
+            const latestText = [...messages].reverse().find(m => m.sender !== currentRole)?.text
+                || lastMessage || messages[messages.length - 1]?.text || ""
             const { data } = await axios.post("/api/chat/ai-suggestions", {
-                role: currentRole, lastMessage
+                role: currentRole, lastMessage: String(latestText)
             })
-          
-            // AI reply comes as JSON text, parse it
-            const jsonData=JSON.parse(data)
-         setSuggestions(jsonData.suggestions)
+
+            // AI reply comes as JSON text, sometimes wrapped in ```json fences
+            const raw = typeof data === "string"
+                ? data.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "")
+                : data
+            const jsonData = typeof raw === "string" ? JSON.parse(raw) : raw
+            setSuggestions(Array.isArray(jsonData?.suggestions) ? jsonData.suggestions.filter((s:any)=>typeof s === "string") : [])
             setAiLoading(false)
         } catch (error) {
             setAiLoading(false)
@@ -115,7 +132,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
             <div className='flex-shrink-0 flex items-center gap-3 px-4 py-3 bg-white border-b border-zinc-100'>
                 <div className='relative flex-shrink-0'>
                     <div className='w-9 h-9 rounded-xl bg-zinc-950 flex items-center justify-center text-white text-xs font-bold'>
-                        {otherName.charAt(0).toUpperCase()}
+                        {(otherName || "?").charAt(0).toUpperCase()}
                     </div>
                     <span className='absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 border-white' />
                 </div>
@@ -262,6 +279,7 @@ messagesEndRef.current?.scrollIntoView({behavior:"smooth"})
                    value={text}
                    placeholder='Message...'
                    onChange={(e)=>setText(e.target.value)}
+                   onKeyDown={(e)=>{ if (e.key === "Enter") sendMsg() }}
                    className='flex-1 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none py-1.5 min-w-0'/>
 
                    {/* send button, off when empty */}

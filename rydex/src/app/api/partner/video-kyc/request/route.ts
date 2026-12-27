@@ -37,7 +37,7 @@ export async function GET() {
                 , { status: 200 }
             )
     } catch (error) {
-        return Response.json({ message:`kyc request error ${error}`}
+        return Response.json({ message:"kyc request failed"}
                 , { status: 500 }
             )
     }

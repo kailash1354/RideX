@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
         // find this partner by email
         const driver = await User.findOne({ email: session.user.email })
         if (!driver) {
-            return NextResponse.json({ message: "partner not found" }, { status: 400 })
+            return NextResponse.json({ message: "partner not found" }, { status: 404 })
         }
         // only his bookings, not everyone's
         // populate brings full user and vehicle data
@@ -28,11 +28,20 @@ export async function GET(req: NextRequest) {
             .populate("vehicle")
             // newest booking on top
             .sort({ createdAt: -1 })
-        return NextResponse.json(bookings, { status: 200 })
+        // user or vehicle may be deleted, page needs a name
+        // send a simple placeholder instead of null
+        const safeBookings = bookings.map(b => {
+            const obj: any = b.toObject()
+            if (!obj.user) obj.user = { name: "Customer" }
+            if (!obj.driver) obj.driver = { name: "Driver" }
+            if (!obj.vehicle) obj.vehicle = { type: "", vehicleModel: "Vehicle", number: "" }
+            return obj
+        })
+        return NextResponse.json(safeBookings, { status: 200 })
     } catch (error) {
         return NextResponse.json(
-            { message: `get bookings for partner error ${error}` },
-            { status: 400 }
+            { message: "get bookings for partner error" },
+            { status: 500 }
         )
     }
 }

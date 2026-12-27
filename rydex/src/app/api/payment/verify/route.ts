@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto"
+import mongoose from "mongoose";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
 
@@ -19,12 +20,25 @@ export async function POST(req: NextRequest) {
         }
         await connectDb()
         const { bookingId, razorpay_payment_id, razorpay_signature, razorpay_order_id } = await req.json()
+        // bad id format, do not hit db with it
+        if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+            return NextResponse.json(
+                { success: false, message: "invalid booking id" },
+                { status: 400 }
+            )
+        }
         const me = await User.findOne({ email: session.user.email })
         const booking = await Booking.findById(bookingId)
-        if (!me || !booking) {
+        if (!me) {
+            return NextResponse.json(
+                { success: false, message: "unauthorized" },
+                { status: 401 }
+            )
+        }
+        if (!booking) {
             return NextResponse.json(
                 { success: false, message: "booking is not found." },
-                { status: 400 }
+                { status: 404 }
             )
         }
         // only his own booking, not someone else's
@@ -83,7 +97,7 @@ export async function POST(req: NextRequest) {
         )
     } catch (error) {
         return NextResponse.json(
-            { success: false, message: `verify payment error ${error}` },
+            { success: false, message: "verify payment error" },
             { status: 500 }
         )
     }

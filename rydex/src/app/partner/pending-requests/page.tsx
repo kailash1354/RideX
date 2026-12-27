@@ -57,7 +57,7 @@ function page() {
         try {
             setLoading(true)
             const { data } = await axios.get("/api/partner/bookings/pending")
-            setBookings(data)
+            setBookings(Array.isArray(data) ? data : [])
             setLoading(false)
         } catch (error) {
             setLoading(false)
@@ -94,12 +94,15 @@ function page() {
     // remove listener on exit, else duplicates pile up
     useEffect(()=>{
      const socket=getSocket()
-     socket.on("new-booking",(data)=>{
-       // add new one at end, keep old list
-       setBookings((prev)=>[...prev,data])
-     })
+     // named handler, cleanup removes only this listener
+     const onNewBooking = (data:any)=>{
+       if (!data?._id) return
+       // skip duplicates, same request can arrive twice
+       setBookings((prev)=>prev.some((b)=>b._id===data._id) ? prev : [...prev,data])
+     }
+     socket.on("new-booking",onNewBooking)
      return ()=>{
-        socket.off("new-booking")
+        socket.off("new-booking",onNewBooking)
      }
     },[])
     return (

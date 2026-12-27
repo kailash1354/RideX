@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
+import mongoose from "mongoose";
 import { NextRequest } from "next/server";
 
 export async function POST(
@@ -23,11 +24,32 @@ export async function POST(
         await connectDb()
 
         const vehicleId=(await context.params).id
+        // bad id format, stop here
+        if(!mongoose.Types.ObjectId.isValid(vehicleId)){
+            return Response.json(
+                {message:"invalid vehicle id"},
+                {status:400}
+            )
+        }
         const vehicle=await Vehicle.findById(vehicleId)
 
         if(!vehicle){
             return Response.json(
                 {message:"vehicle not found"},
+                {status:400}
+            )
+        }
+
+        // reject only from pending
+        if(vehicle.status!=="pending"){
+            return Response.json(
+                {message:"vehicle is not pending review"},
+                {status:400}
+            )
+        }
+        if(!reason || !String(reason).trim()){
+            return Response.json(
+                {message:"rejection reason is required"},
                 {status:400}
             )
         }
@@ -44,7 +66,7 @@ export async function POST(
             )
     } catch (error) {
          return Response.json(
-                {message:`vehicle rejected error ${error}`},
+                {message:"vehicle reject error"},
                 {status:500}
             )
     }

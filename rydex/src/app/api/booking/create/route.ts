@@ -7,6 +7,7 @@ import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
 import axios from "axios";
+import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 
 // straight line distance in km, for fare check
@@ -82,6 +83,14 @@ export async function POST(req: NextRequest) {
                 { status: 401 }
             )
         }
+        // ids must be real object ids, else db throws
+        if (!mongoose.Types.ObjectId.isValid(driverId) ||
+            !mongoose.Types.ObjectId.isValid(vehicleId)) {
+            return NextResponse.json(
+                { message: "invalid driver or vehicle" },
+                { status: 400 }
+            )
+        }
         // rider cannot book his own vehicle
         if (driverId.toString() === user._id.toString()) {
             return NextResponse.json(
@@ -140,8 +149,14 @@ export async function POST(req: NextRequest) {
                 $in: ["requested", "awaiting_payment", "confirmed", "started"]
             }
         })
-        // already busy, send old booking back, without otp
-        if (existing) {
+        // payment time over, old booking is dead
+        // mark expired, then allow a fresh booking below
+        if (existing && existing.bookingStatus === "awaiting_payment" &&
+            existing.paymentDeadline && existing.paymentDeadline < new Date()) {
+            existing.bookingStatus = "expired"
+            await existing.save()
+        } else if (existing) {
+            // already busy, send old booking back, without otp
             return NextResponse.json(withoutOtp(existing))
         }
 
@@ -177,7 +192,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(withoutOtp(booking), { status: 200 })
     } catch (error) {
         return NextResponse.json(
-            { message: `create booking error ${error}` },
+            { message: "create booking error" },
             { status: 500 }
         )
     }

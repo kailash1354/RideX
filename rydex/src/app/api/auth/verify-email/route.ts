@@ -21,7 +21,7 @@ export async function POST(req: Request) {
         if (!user) {
             return Response.json(
                 { message: "user not found" },
-                { status: 400 }
+                { status: 404 }
             )
         }
 
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
         }
 
           // wrong otp, not verified
-          if (!user.otp || user.otp!=otp) {
+          if (!user.otp || user.otp!=String(otp)) {
             return Response.json(
                 { message: "invalid otp" },
                 { status: 400 }
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
 
     } catch (error) {
        return Response.json(
-                { message: `verify email error ${error}` },
+                { message: "verify email error" },
                 { status: 500 }
             )
     }

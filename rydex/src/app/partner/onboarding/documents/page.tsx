@@ -53,6 +53,13 @@ function page() {
 if(!file){
   return
 }
+// image or pdf only, max 5MB, same as server check
+const okType=file.type.startsWith("image/") || file.type==="application/pdf"
+if(!okType || file.size>5*1024*1024){
+  setError("documents must be image or pdf, max 5MB")
+  return
+}
+setError("")
 setDocs((prev)=>({...prev,[doc]:file}))
   }
 

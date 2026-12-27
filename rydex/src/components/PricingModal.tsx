@@ -23,6 +23,7 @@ function PricingModal({ open, onClose, data }: PropsType) {
     const [pricePerKM,setPricePerKM]=useState("")
     const [waitingCharge,setWaitingCharge]=useState("")
     const [loading,setLoading]=useState(false)
+    const [err,setErr]=useState("")
     const router=useRouter()
     // fill the form if pricing already exists
     useEffect(()=>{
@@ -35,6 +36,17 @@ function PricingModal({ open, onClose, data }: PropsType) {
     },[data])
     // save pricing on submit
     const handleSubmit=async ()=>{
+        // fares must be real positive numbers
+        const base=Number(baseFare), perKm=Number(pricePerKM), waiting=waitingCharge===""?0:Number(waitingCharge)
+        if(!Number.isFinite(base)||base<=0||!Number.isFinite(perKm)||perKm<=0||!Number.isFinite(waiting)||waiting<0){
+            setErr("enter valid fares, base and per km must be above 0")
+            return
+        }
+        if(image && image.size>5*1024*1024){
+            setErr("photo must be under 5MB")
+            return
+        }
+        setErr("")
         setLoading(true)
         try {
             // photo too, so FormData, not JSON
@@ -54,6 +66,7 @@ function PricingModal({ open, onClose, data }: PropsType) {
             onClose()
         } catch (error:any) {
             setLoading(false)
+            setErr(error.response?.data?.message || "could not save pricing, try again")
         }
     }
     // modal shows only when open
@@ -99,6 +112,7 @@ function PricingModal({ open, onClose, data }: PropsType) {
                                }}/>
                             </label>
 
+{err && <p className="text-sm text-red-600 font-medium">{err}</p>}
 {/* three price inputs */}
 <div>
     <p className='text-sm font-semibold mb-1'>Base Fare</p>

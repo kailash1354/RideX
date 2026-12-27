@@ -29,14 +29,20 @@ function AuthModal({ open, onClose }: propType) {
 
   const session = useSession();
   const router = useRouter();
+  // simple email shape check, server still does the real check
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   // signup first, then go to otp step
   const handleSignUp = async () => {
+    // required fields first, do not send empty signup
+    if (!name.trim()) { setErr("please enter your name"); return; }
+    if (!isEmailValid) { setErr("please enter a valid email"); return; }
+    if (password.length < 6) { setErr("password must be at least 6 characters"); return; }
     setLoading(true);
     try {
       // server creates account and emails otp
       const { data } = await axios.post("/api/auth/register", {
-        name,
-        email,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
         password,
       });
       setErr("");
@@ -51,10 +57,12 @@ function AuthModal({ open, onClose }: propType) {
   };
   // join the 6 otp boxes and verify
   const handleVerifyEmail = async () => {
+    // all 6 otp digits are required
+    if (otp.join("").length !== 6) { setErr("please enter the full 6 digit otp"); return; }
     setLoading(true);
     try {
       const { data } = await axios.post("/api/auth/verify-email", {
-        email,
+        email: email.trim().toLowerCase(),
         otp: otp.join(""),
       });
       // verified, clear boxes and go to login
@@ -70,12 +78,15 @@ function AuthModal({ open, onClose }: propType) {
 
   // email and password login
   const handleLogin = async () => {
+    // required fields first, do not send empty login
+    if (!isEmailValid) { setErr("please enter a valid email"); return; }
+    if (!password) { setErr("please enter your password"); return; }
     setLoading(true);
     setErr("");
     try {
       // nextauth checks email and password
       const res = await signIn("credentials", {
-        email,
+        email: email.trim().toLowerCase(),
         password,
         // stay on page, no auto redirect
         redirect: false,

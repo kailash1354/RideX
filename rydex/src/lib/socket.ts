@@ -10,3 +10,10 @@ export const getSocket=()=>{
   // later calls reuse same connection
   return socket
 }
+
+// logout: cut the connection and forget it
+// next getSocket() makes a fresh one for the next user
+export const disconnectSocket=()=>{
+    socket?.disconnect()
+    socket=null
+}

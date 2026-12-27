@@ -32,13 +32,20 @@ export async function POST(req: Request) {
             )
         }
 
-        if (!VEHICLE_REGEX.test(number)) {
+        if (!["bike","car","loading","truck","auto"].includes(type)) {
+            return Response.json(
+                { message: "Invalid Vehicle Type" }
+                , { status: 400 }
+            )
+        }
+        // clean plate first - capital letters, no spaces
+        const vehicleNumber = String(number).toUpperCase().replace(/\s+/g, "")
+        if (!VEHICLE_REGEX.test(vehicleNumber)) {
             return Response.json(
                 { message: "Invalid Vehicle Number Format" }
                 , { status: 400 }
             )
         }
-        const vehicleNumber = number.toUpperCase()
        
 
 
@@ -46,20 +53,27 @@ export async function POST(req: Request) {
         // vehicle already there, update it and send for review again
         let vehicle = await Vehicle.findOne({ owner: user._id })
         if (vehicle) {
+            // same plate with another partner?
+            const duplicate = await Vehicle.findOne({ number: vehicleNumber })
+            if (duplicate && String(duplicate._id) !== String(vehicle._id)) {
+                return Response.json(
+                    { message: "Vehicle already registered" }
+                    , { status: 400 }
+                )
+            }
             vehicle.type = type
             vehicle.number = vehicleNumber
             vehicle.vehicleModel = vehicleModel
             vehicle.status = "pending"
             await vehicle.save()
-             if(user.partnerOnBoardingSteps<2){
-                user.partnerOnBoardingSteps=2
-                user.partnerStatus="pending"
-                await user.save()
-             }else{
-                user.partnerOnBoardingSteps=3
-                user.partnerStatus="pending"
-                await user.save()
+             // vehicle goes for review again, approved partner stays approved
+             if(user.partnerOnBoardingSteps<1){
+                user.partnerOnBoardingSteps=1
              }
+             if(user.partnerStatus!=="approved"){
+                user.partnerStatus="pending"
+             }
+             await user.save()
             return Response.json(vehicle, { status: 200 })
         }
 
@@ -86,14 +100,21 @@ export async function POST(req: Request) {
         }
         // now he is partner, but pending approval
         user.role = "partner"
-        user.partnerStatus="pending"
+        if(user.partnerStatus!=="approved"){
+            user.partnerStatus="pending"
+        }
         await user.save()
 
 
         return Response.json(vehicle, { status: 201 })
 
-    } catch (error) {
-        return Response.json({ message: `vehicle error ${error}` },
+    } catch (error:any) {
+        // duplicate plate slipped past the check above
+        if(error?.code===11000){
+            return Response.json({ message: "Vehicle already registered" },
+                { status: 400 })
+        }
+        return Response.json({ message: "vehicle error" },
             { status: 500 })
     }
 }
@@ -125,7 +146,7 @@ export async function GET(req:NextRequest){
         }
 
     } catch (error) {
-        return Response.json({ message: `get vehicle error ${error}` },
+        return Response.json({ message: "get vehicle error" },
             { status: 500 })
     }
 }

@@ -3,9 +3,10 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
+import mongoose from "mongoose";
 import { NextRequest } from "next/server";
 
-export async function GET(
+export async function POST(
     req: NextRequest,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -19,6 +20,13 @@ export async function GET(
 
         await connectDb()
         const vehicleId=(await context.params).id
+        // bad id format, stop here
+        if(!mongoose.Types.ObjectId.isValid(vehicleId)){
+            return Response.json(
+                {message:"invalid vehicle id"},
+                {status:400}
+            )
+        }
         const vehicle=await Vehicle.findById(vehicleId)
 
         if(!vehicle){
@@ -28,12 +36,21 @@ export async function GET(
             )
         }
 
-        // admin said yes, vehicle can take rides
-        vehicle.status="approved"
-        vehicle.rejectionReason=undefined
-        await vehicle.save()
-
-        // move owner to final step too
+        // approve only from pending
+        if(vehicle.status!=="pending"){
+             return Response.json(
+                {message:"vehicle is not pending review"},
+                {status:400}
+            )
+        }
+        // pricing must be set before vehicle approval
+        if(!vehicle.baseFare || vehicle.baseFare<=0 || !vehicle.pricePerKM || vehicle.pricePerKM<=0){
+             return Response.json(
+                {message:"vehicle pricing is not set"},
+                {status:400}
+            )
+        }
+        // owner must exist before we change anything
         const partner=await User.findById(vehicle.owner)
         if(!partner){
              return Response.json(
@@ -41,16 +58,24 @@ export async function GET(
                 {status:400}
             )
         }
-        // last onboarding step done
-        partner.partnerOnBoardingSteps=7
-        await partner.save()
+
+        // admin said yes, vehicle can take rides
+        vehicle.status="approved"
+        vehicle.rejectionReason=undefined
+        await vehicle.save()
+
+        // last onboarding step done, never push steps back
+        if(partner.partnerOnBoardingSteps<7){
+            partner.partnerOnBoardingSteps=7
+            await partner.save()
+        }
          return Response.json(
                 vehicle,
                 {status:200}
             )
     } catch (error) {
          return Response.json(
-                {message:`vehicle approve error ${error}`},
+                {message:"vehicle approve error"},
                 {status:500}
             )
     }

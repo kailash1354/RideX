@@ -24,15 +24,19 @@ const sanitizedIfsc=ifsc.trim().toUpperCase()
 
 // simple checks, red border shows if wrong
 const isNameValid=accountHolder.trim().length>=3
-const isAccountValid=accountNumber.trim().length>=9
+// digits only, letters must not pass as account / mobile
+const isAccountValid=/^\d{9,18}$/.test(accountNumber.trim())
 const isIfscValid=IFSC_REGEX.test(sanitizedIfsc)
-const isMobileValid=mobileNumber.trim().length==10
+const isMobileValid=/^\d{10}$/.test(mobileNumber.trim())
+// UPI optional, but if typed it must look like name@bank
+const isUpiValid=!upi.trim() || /^[^\s@]+@[^\s@]+$/.test(upi.trim())
 
 // UPI is optional, other four must be valid
-const canSubmit=isNameValid && isAccountValid && isIfscValid && isMobileValid
+const canSubmit=isNameValid && isAccountValid && isIfscValid && isMobileValid && isUpiValid
   
     // saved means onboarding done, go home
     const handleBank=async ()=>{
+        if (!canSubmit) { setError("please fill all bank details correctly"); return; }
         setLoading(true)
         setError("")
         try {
@@ -54,12 +58,12 @@ useEffect(()=>{
      const handleGetBank=async ()=>{
         try {
             const {data}=await axios.get("/api/partner/onboarding/bank")
-           // fill form with saved values
-           setAccountHolder(data.partnerBank.accountHolder)
-           setAccountNumber(data.partnerBank.accountNumber)
-           setIfsc(data.partnerBank.ifsc)
-           setMobileNumber(data.mobileNumber)
-           setupi(data.partnerBank.upi)
+           // fill form with saved values, any piece may be missing
+           setAccountHolder(data?.partnerBank?.accountHolder ?? "")
+           setAccountNumber(data?.partnerBank?.accountNumber ?? "")
+           setIfsc(data?.partnerBank?.ifsc ?? "")
+           setMobileNumber(data?.mobileNumber ?? "")
+           setupi(data?.partnerBank?.upi ?? "")
            
         } catch (error:any) {
         }
@@ -117,7 +121,7 @@ useEffect(()=>{
                         <div className='flex items-center gap-2 mt-2'>
                             <div className='text-gray-400'><CreditCard /></div>
                             <input type="text" id='ahn' placeholder='Enter account number'  className={`flex-1 border-b pb-2 text-sm focus:outline-none 
-                                ${!isAccountValid && accountNumber.length>0?"border-red-400 focus:border-red-500":"border-gray-300 focus:border-black"}`}  value={accountNumber} onChange={(e)=>setAccountNumber(e.target.value)}/>
+                                ${!isAccountValid && accountNumber.length>0?"border-red-400 focus:border-red-500":"border-gray-300 focus:border-black"}`}  value={accountNumber} onChange={(e)=>setAccountNumber(e.target.value.replace(/\D/g, ""))}/>
                         </div>
                          {!isAccountValid && accountNumber.length>0 && <p className='mt-1 text-xs text-red-500'>Account number must be at least 9 digits</p>}
                     </div>
@@ -138,7 +142,7 @@ useEffect(()=>{
                         <div className='flex items-center gap-2 mt-2'>
                             <div className='text-gray-400'><Phone /></div>
                             <input type="text" id='ahn' placeholder='10 digit mobile number'  className={`flex-1 border-b pb-2 text-sm focus:outline-none 
-                                ${!isMobileValid && mobileNumber.length>0?"border-red-400 focus:border-red-500":"border-gray-300 focus:border-black"}`}  value={mobileNumber} onChange={(e)=>setMobileNumber(e.target.value)}/>
+                                ${!isMobileValid && mobileNumber.length>0?"border-red-400 focus:border-red-500":"border-gray-300 focus:border-black"}`}  value={mobileNumber} onChange={(e)=>setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}/>
                         </div>
                          {!isMobileValid && mobileNumber.length>0 && <p className='mt-1 text-xs text-red-500'>Enter a valid 10-digit mobile number</p>}
                     </div>

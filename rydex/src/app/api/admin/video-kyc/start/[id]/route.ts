@@ -2,10 +2,11 @@
 import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import User from "@/models/user.model";
+import mongoose from "mongoose";
 
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(
+export async function POST(
      req: NextRequest,
     context: { params: Promise<{ id: string }>}
 ) {
@@ -19,6 +20,13 @@ export async function GET(
 
         await connectDb()
         const partnerId=(await context.params).id
+        // bad id format, stop here
+        if(!mongoose.Types.ObjectId.isValid(partnerId)){
+            return Response.json(
+                {message:"invalid partner id"},
+                {status:400}
+            )
+        }
         const partner=await User.findById(partnerId)
 
         if(!partner || partner.role!=="partner"){
@@ -26,14 +34,25 @@ export async function GET(
                 {message:"partner not found"},
                 {status:400}
             )
-        } 
-        
+        }
+
+        // kyc starts only for approved partner waiting for kyc
+        if(partner.partnerStatus!=="approved"
+            || !["pending","rejected"].includes(partner.videoKycStatus)){
+            return Response.json(
+                {message:"partner is not ready for video kyc"},
+                {status:400}
+            )
+        }
+ 
        // new room id every call, old one will not work
        const roomId=`kyc-${partner._id}-${Date.now()}` 
        partner.videoKycRoomId=roomId
        // call started, status in_progress
        partner.videoKycStatus="in_progress"
-       partner.partnerOnBoardingSteps=4
+       if(partner.partnerOnBoardingSteps<4){
+           partner.partnerOnBoardingSteps=4
+       }
 
        await partner.save()
 

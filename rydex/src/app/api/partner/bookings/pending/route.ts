@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
         // get partner record from email
         const partner = await User.findOne({ email: session.user.email })
         if (!partner) {
-            return NextResponse.json({ message: "partner not found" }, { status: 400 })
+            return NextResponse.json({ message: "partner not found" }, { status: 404 })
         }
         // requested means partner has not replied yet
         // only requests sent to this partner
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json(bookings, { status: 200 })
     } catch (error) {
         return NextResponse.json(
-            { message: `fetch pending req  error ${error}` },
+            { message: "fetch pending requests error" },
             { status: 500 }
         )
     }

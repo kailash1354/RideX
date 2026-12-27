@@ -1,6 +1,6 @@
 'use client'
 // map with pickup, drop and route
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import L from "leaflet"
 import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
 import axios from 'axios'
@@ -10,8 +10,13 @@ import { MapPin, Navigation2 } from 'lucide-react'
 type props = {
   pickUp: string,
   drop: string,
-  onChange: (p: string, d: string) => void,
-  onDistance: (d: number) => void
+  // address text plus pin coordinates go up together
+  // parent must search / book with the dragged pin, not old url coords
+  onChange: (p: string, d: string, pickUpLat?: number, pickUpLon?: number, dropLat?: number, dropLon?: number) => void,
+  onDistance: (d: number) => void,
+  // coords picked on book page, map starts exactly there
+  initialPickUpCoords?: [number, number],
+  initialDropCoords?: [number, number]
 }
 
 // zoom map so both markers show
@@ -75,7 +80,7 @@ const dropIcon = new L.DivIcon({
 
 
 
-function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
+function SearchMap({ pickUp, drop, onChange, onDistance, initialPickUpCoords, initialDropCoords }: props) {
 
   // p1 pickup point, p2 drop point, route is road line
   const [p1, setP1] = useState<[number, number]>()
@@ -84,6 +89,9 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
   const [km, setKm] = useState<number | null>(0)
   // ready hides loading screen over map
   const [ready, setReady] = useState(false)
+  // text pair we just sent up after a drag
+  // effect below must not geocode it again and snap the pin back
+  const lastDraggedRef = useRef("")
   // turn place name into lat and lon
   const geoCoding = async (q: string): Promise<[number, number] | null> => {
     try {
@@ -95,9 +103,10 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
     limit: 1
   }
 })
-      if (!data.features.length) return null
+      if (!data.features?.length) return null
       // api gives lon first, leaflet wants lat first
-      const [lon, lat] = data.features[0].geometry.coordinates
+      const [lon, lat] = data.features[0].geometry?.coordinates ?? []
+      if (lat == null || lon == null) return null
       return [lat, lon];
     } catch (error) {
       return null
@@ -106,7 +115,7 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
 
   // opposite: point on map to readable address
   const reverseGeoCoding=async (lat:number,lon:number)=>{
-
+    try {
     const {data}=await axios.get("https://api.geoapify.com/v1/geocode/reverse",{
           params:{
             lat,
@@ -116,18 +125,21 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
           }
         })
         
-       if(!data.features.length)return;
+       if(!data.features?.length)return undefined;
         const p=data.features[0].properties
         // join address parts, skip empty ones
         return [p.name,p.street,p.city,p.state,p.country].filter(Boolean).join(",")
-
+    } catch (error) {
+      // address lookup failed, dragged coords still count
+      return undefined
+    }
   }
 
   // get road route and km from OSRM
   const loadRoute = async (p: [number, number], d: [number, number]) => {
     try {
       const { data } = await axios.get(`https://router.project-osrm.org/route/v1/driving/${p[1]},${p[0]};${d[1]},${d[0]}?overview=full&geometries=geojson`)
-      if (!data.routes.length) return;
+      if (!data.routes?.length) return;
       // flip each route point to lat,lon for leaflet
       setRoute(data.routes[0].geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon]))
       // distance comes in meters, show in km
@@ -146,8 +158,11 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
     if (p2) {
       loadRoute([lat, lon], p2)
     }
-    // send new pickup address up to parent
-    onChange?.(addr!,drop)
+    // send new address AND dragged coords up to parent
+    // remember this text pair so effect does not re-geocode it
+    const nextPickUp = addr || pickUp
+    lastDraggedRef.current = `${nextPickUp}|${drop}`
+    onChange?.(nextPickUp, drop, lat, lon, p2?.[0], p2?.[1])
   }
   // same flow when drop marker is dragged
   const dragDrop = async (lat: number, lon: number) => {
@@ -156,7 +171,10 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
     if (p1) {
       loadRoute(p1, [lat, lon])
     }
-     onChange?.(pickUp,addr!)
+    // send new address AND dragged coords up to parent
+    const nextDrop = addr || drop
+    lastDraggedRef.current = `${pickUp}|${nextDrop}`
+    onChange?.(pickUp, nextDrop, p1?.[0], p1?.[1], lat, lon)
   }
 
 
@@ -164,23 +182,31 @@ function SearchMap({ pickUp, drop, onChange, onDistance }: props) {
 
   // pickup or drop text changed, rebuild map points
   useEffect(() => {
+    // this text came from dragging a pin, pins are already right
+    if (lastDraggedRef.current === `${pickUp}|${drop}`) return
     setReady(false)
     if (pickUp && drop) {
-      (async () => {
-        const a = await geoCoding(pickUp)
-        const b = await geoCoding(drop)
-        // address not found, keep loading screen
+      let cancelled = false
+      ;(async () => {
+        // use coords from book page if they look real
+        // geocoding the text again can land on a different spot
+        const ok = (c?: [number, number]) =>
+          !!c && Number.isFinite(c[0]) && Number.isFinite(c[1]) && (c[0] !== 0 || c[1] !== 0)
+        const a = ok(initialPickUpCoords) ? initialPickUpCoords! : await geoCoding(pickUp)
+        const b = ok(initialDropCoords) ? initialDropCoords! : await geoCoding(drop)
+        if (cancelled) return
+        // address not found, drop the loading cover anyway
         if (!a || !b) {
+          setReady(true)
           return
         }
         await loadRoute(a, b)
+        if (cancelled) return
         setP1(a)
         setP2(b)
         setReady(true)
-
-
       })()
-
+      return () => { cancelled = true }
     }
   }, [pickUp, drop])
 

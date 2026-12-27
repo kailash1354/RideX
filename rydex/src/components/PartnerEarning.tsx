@@ -54,7 +54,8 @@ function PartnerEarning() {
         {
             label: "Best Day",
             value: fmt(max),
-            sub: bestDay?.date ?? "—",
+            // date is YYYY-MM-DD, show only MM-DD
+            sub: bestDay?.date ? bestDay.date.slice(5) : "—",
             icon: <Star size={14} />,
             color: "text-violet-600",
             bg: "bg-violet-50",
@@ -156,6 +157,7 @@ function PartnerEarning() {
                             {/* dates below, rupees on side */}
                             <XAxis
                                 dataKey="date"
+                                tickFormatter={(d: string) => d.slice(5)}
                                 tick={{ fontSize: 11, fill: "#9ca3af", fontWeight: 500 }}
                                 axisLine={false}
                                 tickLine={false}

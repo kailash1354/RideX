@@ -5,6 +5,7 @@ import PartnerBank from "@/models/partnerBank.model";
 import PartnerDocs from "@/models/partnerDocs.model";
 import User from "@/models/user.model";
 import Vehicle from "@/models/vehicle.model";
+import mongoose from "mongoose";
 import { NextRequest } from "next/server";
 
 export async function GET(
@@ -23,6 +24,13 @@ export async function GET(
         await connectDb()
         // partner id from url
         const partnerId=(await context.params).id
+        // bad id format, stop here
+        if(!mongoose.Types.ObjectId.isValid(partnerId)){
+            return Response.json(
+                {message:"invalid partner id"},
+                {status:400}
+            )
+        }
         const partner=await User.findById(partnerId)
 
         if(!partner || partner.role!=="partner"){
@@ -49,7 +57,7 @@ export async function GET(
          )
     } catch (error) {
 return Response.json(
-                {message:`partner get error ${error}`},
+                {message:"partner get error"},
                 {status:500}
             )
     }

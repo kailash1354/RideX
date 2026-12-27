@@ -31,7 +31,7 @@ return NextResponse.json(booking
             )
 
     } catch (error) {
-        return NextResponse.json({ message: `get active ride for partner error ${error}` }
+        return NextResponse.json({ message: "could not load active ride" }
                 , { status: 500 }
             )
     }

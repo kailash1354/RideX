@@ -4,6 +4,7 @@ import connectDb from "@/lib/db";
 import razorpay from "@/lib/razorpay";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
+import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
@@ -15,18 +16,35 @@ export async function POST(req: NextRequest) {
         }
         await connectDb()
         const { bookingId } = await req.json()
+        // bad id format, do not hit db with it
+        if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+            return NextResponse.json({ message: "invalid booking id" }, { status: 400 })
+        }
         const me = await User.findOne({ email: session.user.email })
         // fare from db, not from frontend
         const booking = await Booking.findById(bookingId)
-        if (!me || !booking) {
+        if (!me) {
+            return NextResponse.json({ message: "unauthorized" }, { status: 401 })
+        }
+        if (!booking) {
             return NextResponse.json(
                 { message: "booking is not found." },
-                { status: 400 }
+                { status: 404 }
             )
         }
         // only his own booking, not someone else's
         if (booking.user.toString() !== me._id.toString()) {
             return NextResponse.json({ message: "unauthorized" }, { status: 403 })
+        }
+        // payment time over, do not take money now
+        if (booking.bookingStatus === "awaiting_payment" &&
+            booking.paymentDeadline && booking.paymentDeadline < new Date()) {
+            booking.bookingStatus = "expired"
+            await booking.save()
+            return NextResponse.json(
+                { message: "payment time expired, please book again" },
+                { status: 400 }
+            )
         }
         // pay only after driver accepted
         // that stage is awaiting_payment
@@ -55,7 +73,7 @@ export async function POST(req: NextRequest) {
         )
     } catch (error) {
         return NextResponse.json(
-            { message: `payment create error ${error}` },
+            { message: "payment create error" },
             { status: 500 }
         )
     }

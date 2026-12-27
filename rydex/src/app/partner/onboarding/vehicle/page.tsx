@@ -31,13 +31,20 @@ function page() {
   // save, then go to documents step
   const handleVehicle = async () => {
     setError("");
+    // required fields first, plate format same as server check
+    if (!vehicleType) { setError("please pick a vehicle type"); return; }
+    const cleanNumber = vehicleNumber.toUpperCase().replace(/\s+/g, "");
+    if (!/^[A-Z]{2}[0-9]{1,2}[A-Z]{0,2}[0-9]{4}$/.test(cleanNumber)) {
+      setError("please enter a valid vehicle number, like MH12AB1234"); return;
+    }
+    if (!vehicleModel.trim()) { setError("please enter the vehicle model"); return; }
     try {
       setLoading(true);
       // send type, number, model to server
       const { data } = await axios.post("/api/partner/onboarding/vehicle", {
         type: vehicleType,
-        number: vehicleNumber,
-        vehicleModel,
+        number: cleanNumber,
+        vehicleModel: vehicleModel.trim(),
       });
       setLoading(false);
 
@@ -54,9 +61,9 @@ function page() {
     const handleGetVehicle = async () => {
       try {
         const { data } = await axios.get("/api/partner/onboarding/vehicle");
-        setVehicleType(data.type);
-        setVehicleNumber(data.number);
-        setVehicleModel(data.vehicleModel);
+        setVehicleType(data?.type ?? "");
+        setVehicleNumber(data?.number ?? "");
+        setVehicleModel(data?.vehicleModel ?? "");
       } catch (error: any) {
       }
     };

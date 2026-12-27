@@ -61,7 +61,7 @@ function page() {
             try {
                 // my bookings from backend
                 const { data } = await axios.get("/api/user/bookings")
-                setBookings(data)
+                setBookings(Array.isArray(data) ? data : [])
                 setLoading(false)
               // load failed, stop spinner
             } catch (error: any) {
@@ -161,7 +161,7 @@ function page() {
                             <option>completed</option>
                             <option>cancelled</option>
                             <option>rejected</option>
-                            <option>expired"</option>
+                            <option>expired</option>
 
                         </select>
                     </div>
@@ -200,7 +200,7 @@ function page() {
                                             </div>
                                             <div className='flex-1'>
                                                 <div className='flex items-center justify-between'>
-                                                    <h3 className='font-semibold text-gray-900'>{b.driver.name.toUpperCase() || "Driver"}</h3>
+                                                    <h3 className='font-semibold text-gray-900'>{(b.driver?.name || "Driver").toUpperCase()}</h3>
                                                     <span
                                                         className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(b.bookingStatus)}`}
                                                     >
@@ -218,9 +218,9 @@ function page() {
                                         {/* vehicle model and number */}
                                         <div className='px-4 pt-3'>
                                             <div className='bg-gray-50 rounded-lg p-2 flex items-center gap-2'>
-                                                {getVehicleIcon(b.vehicle.type)}
+                                                {getVehicleIcon(b.vehicle?.type)}
                                                 <div className='text-xs text-gray-600'>
-                                                    {b.vehicle.vehicleModel} • {b.vehicle.number || "Not assigned"}
+                                                    {b.vehicle?.vehicleModel || "Vehicle"} • {b.vehicle?.number || "Not assigned"}
                                                 </div>
 
                                             </div>

@@ -3,8 +3,18 @@ import { auth } from "@/auth";
 import connectDb from "@/lib/db";
 import Booking from "@/models/booking.model";
 import User from "@/models/user.model";
-import { object } from "motion/react-client";
 import { NextResponse } from "next/server";
+// date key in India time, like 2026-12-27
+// server time zone should not change the day
+function indiaDateKey(d: Date) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(d)
+    const get = (t: string) => parts.find(p => p.type === t)?.value
+    return `${get("year")}-${get("month")}-${get("day")}`
+}
+
 
 export async function GET() {
     try {
@@ -34,23 +44,20 @@ export async function GET() {
 
        // add each ride money into its date
        bookings.forEach(b => {
-        const date=new Date(b.createdAt).toLocaleDateString("en-IN",{
-            day:"2-digit",
-            month:"short"
-        })
-
-        if(!earningMap[date]){
-            earningMap[date]=0
+        const date=indiaDateKey(new Date(b.createdAt))
+        // bad amount should not wipe the whole day
+        const amount=Number(b.partnerAmount)
+        if(!isFinite(amount)){
+            return
         }
-
-        earningMap[date]=earningMap[date]+b.partnerAmount || 0
-
-
+        earningMap[date]=(earningMap[date]||0)+amount
        });
 
 
-       // map to list, chart needs array
-       const earnings=Object.entries(earningMap).map(([date,earnings])=>(
+       // map to list, chart needs array, oldest day first
+       const earnings=Object.entries(earningMap)
+       .sort(([a],[b])=>a.localeCompare(b))
+       .map(([date,earnings])=>(
         {
             date,earnings
         }

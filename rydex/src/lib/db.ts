@@ -28,9 +28,12 @@ const connectDb=async () => {
 try {
     // wait for connect, then give connection back
     const conn=await cached.promise
-  
+    cached.conn=conn
     return conn
 } catch (error) {
+    // failed once should not poison every later request
+    cached.promise=null
+    throw error
 }
 
 }
